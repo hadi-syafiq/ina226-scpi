@@ -71,6 +71,4 @@ adjusted voltage and current.
 
 ## License
 
-No license is included yet. The repository is publicly viewable, but that
-does not by itself grant permission to reuse, modify, or redistribute the
-code. Add a license if you want to grant those permissions.
+This project is licensed under the MIT License. See `LICENSE` for details.
