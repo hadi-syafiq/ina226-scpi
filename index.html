@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>INA226 Wireless Bench PSU</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INA226 Wireless Power Monitor</title>
 <style>
   body { font-family: 'Segoe UI', system-ui, sans-serif; background: #121417; color: #e6edf3; margin: 0; padding: 20px; }
   .header { display: flex; justify-content: space-between; align-items: center; max-width: 960px; margin: 0 auto 20px; }
@@ -24,12 +25,17 @@
   .controls { max-width: 960px; margin: 0 auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   button, select { background: #21262d; color: #e6edf3; border: 1px solid #30363d; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 14px; }
   button:hover { background: #30363d; }
+  @media (max-width: 700px) {
+    .grid { grid-template-columns: 1fr; }
+    .val { font-size: 34px; }
+    .header { gap: 12px; }
+  }
 </style>
 </head>
 <body>
   <div class="header">
     <div>
-      <h2 style="margin:0;">INA226 Wireless Bench PSU</h2>
+      <h2 style="margin:0;">INA226 Wireless Power Monitor</h2>
       <small id="idn" style="color:#8b949e;">Web Bluetooth · GATT read polling (notifications off)</small>
     </div>
     <span id="status" class="badge err">Disconnected</span>
@@ -38,7 +44,7 @@
   <div class="grid">
     <div class="card">
       <div class="label">Bus Voltage</div>
-      <div class="val v-color" id="v-val">0.0000 mV</div>
+      <div class="val v-color" id="v-val">0.0000 V</div>
       <div class="sub" id="v-stats">Min: -- | Max: -- | Avg: -- | P-P: --</div>
     </div>
     <div class="card">
@@ -93,6 +99,8 @@ let bleTxCharacteristic = null;
 let bleCommandQueue = Promise.resolve();
 let history = [];
 let logRows = [["Timestamp","Voltage_V","Current_mA","Power_mW","V_display","I_display","P_display"]];
+const VOLTAGE_OFFSET_V = 0.042;
+const CURRENT_SCALE = 3.1;
 let stats = {
   vMin: Infinity, vMax: -Infinity, vSum: 0,
   iMin: Infinity, iMax: -Infinity, iSum: 0,
@@ -229,11 +237,12 @@ async function setAvg(n) {
 }
 
 function downloadCSV() {
-  const csv = logRows.map(r => r.join(',')).join('\\n');
+  const csv = logRows.map(r => r.join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   a.download = 'ina226_log.csv';
   a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 function niceStep(span, targetTicks) {
@@ -433,8 +442,8 @@ async function poll() {
       throw new Error(`Unexpected MEAS:ALL? response: ${raw}`);
     }
 
-    let v = fields[0] + 0.042;
-    let i = fields[1] * 3.1;
+    let v = fields[0] + VOLTAGE_OFFSET_V;
+    let i = fields[1] * CURRENT_SCALE;
     if (Math.abs(v) < 0.001) v = 0;
     if (Math.abs(i) < 5) i = 0;
     const p = v * i;
