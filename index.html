@@ -137,6 +137,8 @@ function onBleDisconnected() {
 
 async function connect() {
   const button = document.getElementById('btn-connect');
+  let device = null;
+  let stage = 'checking Web Bluetooth support';
   button.disabled = true;
   try {
     if (!navigator.bluetooth) {
@@ -144,16 +146,22 @@ async function connect() {
     }
 
     setConnectionStatus('Select INA226-SCPI...');
-    const device = await navigator.bluetooth.requestDevice({
+    stage = 'opening the device picker';
+    device = await navigator.bluetooth.requestDevice({
       filters: [{ name: BLE_DEVICE_NAME }],
       optionalServices: [BLE_SERVICE_UUID]
     });
     device.addEventListener('gattserverdisconnected', onBleDisconnected, { once: true });
 
+    stage = 'connecting to the device';
     const server = await device.gatt.connect();
+    stage = 'discovering the UART service';
     const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+    stage = 'finding the UART RX characteristic';
     bleRxCharacteristic = await service.getCharacteristic(BLE_RX_UUID);
+    stage = 'finding the UART TX characteristic';
     bleTxCharacteristic = await service.getCharacteristic(BLE_TX_UUID);
+    stage = 'enabling UART notifications';
     await bleTxCharacteristic.startNotifications();
 
     bleDevice = device;
@@ -162,7 +170,11 @@ async function connect() {
     setConnectionStatus('BLE Connected', true);
   } catch (error) {
     bleConnected = false;
-    setConnectionStatus(`Connect failed: ${error.message}`);
+    bleDevice = null;
+    bleRxCharacteristic = null;
+    bleTxCharacteristic = null;
+    if (device?.gatt?.connected) device.gatt.disconnect();
+    setConnectionStatus(`Connect failed while ${stage}: ${error.message}`);
   } finally {
     button.disabled = false;
   }
