@@ -161,8 +161,6 @@ async function connect() {
     bleRxCharacteristic = await service.getCharacteristic(BLE_RX_UUID);
     stage = 'finding the UART TX characteristic';
     bleTxCharacteristic = await service.getCharacteristic(BLE_TX_UUID);
-    stage = 'enabling UART notifications';
-    await bleTxCharacteristic.startNotifications();
 
     bleDevice = device;
     bleConnected = true;
@@ -191,42 +189,27 @@ async function queryBLE(command) {
     const encoder = new TextEncoder();
     const bytes = encoder.encode(command + '\n');
 
-    let resolveResponse;
-    let timeoutId;
-    const response = new Promise((resolve) => {
-      resolveResponse = resolve;
-    });
-    const onValueChanged = (event) => {
-      const value = event.target.value;
-      if (!value.byteLength || value.getUint8(0) === previousSequence) return;
-      clearTimeout(timeoutId);
-      bleTxCharacteristic.removeEventListener('characteristicvaluechanged', onValueChanged);
-      const payload = new Uint8Array(value.buffer, value.byteOffset + 1, value.byteLength - 1);
-      resolveResponse(new TextDecoder().decode(payload).trim());
-    };
-
-    bleTxCharacteristic.addEventListener('characteristicvaluechanged', onValueChanged);
-    timeoutId = setTimeout(() => {
-      bleTxCharacteristic.removeEventListener('characteristicvaluechanged', onValueChanged);
-      resolveResponse(null);
-    }, BLE_RESPONSE_TIMEOUT_MS);
-
-    try {
-      for (let offset = 0; offset < bytes.length; offset += BLE_CHUNK_SIZE) {
-        const chunk = bytes.slice(offset, offset + BLE_CHUNK_SIZE);
-        if (bleRxCharacteristic.writeValueWithoutResponse) {
-          await bleRxCharacteristic.writeValueWithoutResponse(chunk);
-        } else {
-          await bleRxCharacteristic.writeValue(chunk);
-        }
+    for (let offset = 0; offset < bytes.length; offset += BLE_CHUNK_SIZE) {
+      const chunk = bytes.slice(offset, offset + BLE_CHUNK_SIZE);
+      if (bleRxCharacteristic.writeValueWithoutResponse) {
+        await bleRxCharacteristic.writeValueWithoutResponse(chunk);
+      } else {
+        await bleRxCharacteristic.writeValue(chunk);
       }
-    } catch (error) {
-      clearTimeout(timeoutId);
-      bleTxCharacteristic.removeEventListener('characteristicvaluechanged', onValueChanged);
-      throw error;
     }
 
-    const result = await response;
+    const deadline = Date.now() + BLE_RESPONSE_TIMEOUT_MS;
+    let result = null;
+    while (Date.now() < deadline) {
+      const value = await bleTxCharacteristic.readValue();
+      if (value.byteLength && value.getUint8(0) !== previousSequence) {
+        const payload = new Uint8Array(value.buffer, value.byteOffset + 1, value.byteLength - 1);
+        result = new TextDecoder().decode(payload).trim();
+        break;
+      }
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+
     if (result === null) throw new Error('Timed out waiting for a BLE response');
     if (result.startsWith('ERR:')) throw new Error(result);
     return result;
