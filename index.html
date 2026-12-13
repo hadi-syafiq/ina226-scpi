@@ -130,6 +130,9 @@ const BLE_TX_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
 const BLE_DEVICE_NAME = 'INA226-SCPI';
 const BLE_CHUNK_SIZE = 20;
 const BLE_RESPONSE_TIMEOUT_MS = 1500;
+const INA226_CONVERSION_TIME_MS = 1.1;
+const MIN_POLL_INTERVAL_MS = 50;
+let pollIntervalMs = pollIntervalForAverage(64);
 
 function setConnectionStatus(message, connected = false) {
   const status = document.getElementById('status');
@@ -231,9 +234,14 @@ async function queryBLE(command) {
 async function setAvg(n) {
   try {
     await queryBLE('CONF:AVG ' + n);
+    pollIntervalMs = pollIntervalForAverage(Number(n));
   } catch (error) {
     setConnectionStatus(error.message);
   }
+}
+
+function pollIntervalForAverage(samples) {
+  return Math.max(MIN_POLL_INTERVAL_MS, Math.ceil(2 * INA226_CONVERSION_TIME_MS * samples));
 }
 
 function downloadCSV() {
@@ -431,7 +439,7 @@ function drawChart() {
 
 async function poll() {
   if (!bleConnected || paused) {
-    setTimeout(poll, 250);
+    setTimeout(poll, pollIntervalMs);
     return;
   }
 
@@ -486,7 +494,7 @@ async function poll() {
   } catch (error) {
     setConnectionStatus(error.message);
   }
-  setTimeout(poll, 250);
+  setTimeout(poll, pollIntervalMs);
 }
 
 const V_RANGES = [[1.9999e-3,"mV",1e3],[19.999e-3,"mV",1e3],[199.99e-3,"mV",1e3],

@@ -42,9 +42,11 @@ their datasheets.
    `http://localhost:8000`.
 5. Press **Connect** and choose `INA226-SCPI`.
 
-The page polls for measurements about four times per second. It keeps the
-most recent 120 samples for the chart; the CSV export contains all samples
-collected since the page was loaded or the statistics were reset.
+The page adjusts its polling interval to the hardware averaging setting,
+based on the INA226's 1.1 ms conversion time per channel, with a 50 ms minimum
+interval. It keeps the most recent 120 samples for the chart; the CSV export
+contains all samples collected since the page was loaded or the statistics
+were reset.
 
 ## SCPI commands
 
