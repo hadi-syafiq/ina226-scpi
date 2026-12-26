@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>INA226 Wireless Power Monitor</title>
+<link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h2 style="margin:0;">INA226 Wireless Power Monitor</h2>
+      <small id="idn" style="color:#8b949e;">Web Bluetooth · GATT read polling (notifications off)</small>
+    </div>
+    <span id="status" class="badge err">Disconnected</span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="label">Bus Voltage</div>
+      <div class="val v-color" id="v-val">0.0000 V</div>
+      <div class="sub" id="v-stats">Min: -- | Max: -- | Avg: -- | P-P: --</div>
+    </div>
+    <div class="card">
+      <div class="label">Current</div>
+      <div class="val i-color" id="i-val">0.0000 mA</div>
+      <div class="sub" id="i-stats">Min: -- | Max: -- | Avg: -- | P-P: --</div>
+    </div>
+    <div class="card">
+      <div class="label">Power</div>
+      <div class="val p-color" id="p-val">0.0000 mW</div>
+      <div class="sub" id="p-stats">Min: -- | Max: -- | Avg: -- | P-P: --</div>
+    </div>
+  </div>
+
+  <div class="chart-box">
+    <div class="legend">
+      <span><span class="dot" style="background:#58a6ff;"></span><span id="v-legend">Voltage</span></span>
+      <span><span class="dot" style="background:#f0883e;"></span><span id="i-legend">Current</span></span>
+      <span style="margin-left:auto;">Y-axis: bottom = min (0 unless negative), top = auto</span>
+    </div>
+    <canvas id="chart" width="920" height="260"></canvas>
+  </div>
+
+  <section class="calibration-box">
+    <h3>Voltage calibration <span id="cal-count">0/10 calibration points</span></h3>
+    <p>Set the input voltage, capture the device reading, then enter the voltage shown by your reference meter. Calibration is stored on this device.</p>
+    <div class="calibration-controls">
+      <button id="cal-capture">Capture device voltage</button>
+      <label>Captured voltage (V)
+        <input id="cal-measured" type="number" min="0" max="36" step="0.0001" readonly>
+      </label>
+      <label>Reference-meter voltage (V)
+        <input id="cal-reference" type="number" min="0" max="36" step="any">
+      </label>
+      <button id="cal-add">Save point</button>
+      <button id="cal-clear">Clear calibration</button>
+    </div>
+    <ol id="cal-points"></ol>
+  </section>
+
+  <div class="controls">
+    <button id="btn-connect">Connect</button>
+    <button id="btn-pause">Pause</button>
+    <button id="btn-reset">Reset Min/Max</button>
+    <button id="btn-export">Export CSV</button>
+    <label class="avg-select">Hardware Avg:
+      <select id="avg-sel">
+        <option value="1">1x (Fastest)</option>
+        <option value="16">16x</option>
+        <option value="64" selected>64x (Default)</option>
+        <option value="256">256x</option>
+      </select>
+    </label>
+  </div>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>

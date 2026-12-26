@@ -1,0 +1,190 @@
+const CHART_SCALE_MODE = "split";
+
+const PAD_LEFT = 56;
+const PAD_RIGHT = 64;
+const PAD_TOP = 12;
+const PAD_BOTTOM = 28;
+
+function niceStep(span, targetTicks) {
+  if (span <= 0) return 1;
+  const raw = span / targetTicks;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / mag;
+  let nice;
+  if (norm <= 1) nice = 1;
+  else if (norm <= 2) nice = 2;
+  else if (norm <= 5) nice = 5;
+  else nice = 10;
+  return nice * mag;
+}
+
+function yPixel(val, lo, hi, topPx, botPx) {
+  const span = hi - lo;
+  if (span <= 0) return botPx;
+  return botPx - ((val - lo) / span) * (botPx - topPx);
+}
+
+function xPixel(idx, n, leftPx, rightPx) {
+  if (n <= 1) return leftPx;
+  return leftPx + (idx / (n - 1)) * (rightPx - leftPx);
+}
+
+function seriesRange(vals) {
+  let dMin = 0, dMax = 0;
+  for (const v of vals) {
+    if (v < dMin) dMin = v;
+    if (v > dMax) dMax = v;
+  }
+  if (dMax - dMin < 1e-9) { dMax = dMin + 1; }
+  const hi = dMax + (dMax - dMin) * 0.08;
+  const lo = dMin - (dMax - dMin) * 0.08;
+  return { lo, hi, dataMin: dMin, dataMax: dMax };
+}
+
+function drawYAxisLeft(ctx, lo, hi, plotL, plotR, topPx, botPx, color, title) {
+  const span = hi - lo;
+  if (span <= 0) return;
+  const step  = niceStep(span, 5);
+  const first = Math.ceil(lo / step) * step;
+  const dec   = Math.max(0, -Math.floor(Math.log10(step)));
+  ctx.font = '12px Consolas, monospace';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign    = 'right';
+  for (let t = first; t <= hi + 1e-12; t += step) {
+    const y = yPixel(t, lo, hi, topPx, botPx);
+    ctx.strokeStyle = 'rgba(88,166,255,0.10)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(plotL, y); ctx.lineTo(plotR, y); ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fillText(t.toFixed(dec), plotL - 6, y);
+  }
+  ctx.save();
+  ctx.translate(12, (topPx + botPx) / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.fillText(title, 0, 0);
+  ctx.restore();
+}
+
+function drawYAxisRight(ctx, lo, hi, plotL, plotR, topPx, botPx, color, title) {
+  const span = hi - lo;
+  if (span <= 0) return;
+  const step  = niceStep(span, 5);
+  const first = Math.ceil(lo / step) * step;
+  const dec   = Math.max(0, -Math.floor(Math.log10(step)));
+  ctx.font = '12px Consolas, monospace';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign    = 'left';
+  for (let t = first; t <= hi + 1e-12; t += step) {
+    const y = yPixel(t, lo, hi, topPx, botPx);
+    ctx.strokeStyle = 'rgba(240,136,62,0.10)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(plotL, y); ctx.lineTo(plotR, y); ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fillText(t.toFixed(dec), plotR + 6, y);
+  }
+  ctx.save();
+  ctx.translate(plotR + PAD_RIGHT - 10, (topPx + botPx) / 2);
+  ctx.rotate(Math.PI / 2);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.fillText(title, 0, 0);
+  ctx.restore();
+}
+
+function drawXAxis(ctx, ts, plotL, plotR, topPx, botPx) {
+  if (ts.length < 2) return;
+  const span = (ts[ts.length - 1] - ts[0]) / 1000;
+  if (span <= 0) return;
+  const step  = niceStep(span, 6);
+  ctx.font = '12px Consolas, monospace';
+  ctx.fillStyle    = '#8b949e';
+  ctx.textAlign    = 'center';
+  ctx.textBaseline = 'top';
+  for (let t = 0; t <= span + 1e-12; t += step) {
+    const x = plotL + (t / span) * (plotR - plotL);
+    ctx.strokeStyle = '#30363d';
+    ctx.beginPath(); ctx.moveTo(x, botPx); ctx.lineTo(x, botPx + 4); ctx.stroke();
+    const dec = step >= 1 ? 0 : Math.max(0, -Math.floor(Math.log10(step)));
+    ctx.fillText(t.toFixed(dec) + 's', x, botPx + 6);
+  }
+  ctx.fillStyle = '#8b949e';
+  ctx.textAlign = 'right';
+  ctx.fillText('time (s, relative)', plotR, botPx + 18);
+}
+
+function drawSeriesLine(ctx, vals, lo, hi, plotL, plotR, topPx, botPx, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  const n = vals.length;
+  for (let i = 0; i < n; i++) {
+    const x = xPixel(i, n, plotL, plotR);
+    const y = yPixel(vals[i], lo, hi, topPx, botPx);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+export function drawChart(history) {
+  const canvas = document.getElementById('chart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const plotL = PAD_LEFT;
+  const plotR = W - PAD_RIGHT;
+  const topPx = PAD_TOP;
+  const botPx = H - PAD_BOTTOM;
+
+  if (history.length < 2) {
+    ctx.fillStyle = '#8b949e';
+    ctx.font = '12px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('waiting for samples...', W / 2, H / 2);
+    return;
+  }
+
+  const ts    = history.map(d => d.t);
+  const vVals = history.map(d => d.v);
+  const iVals = history.map(d => d.i);
+  const vRange = seriesRange(vVals);
+  const iRange = seriesRange(iVals);
+
+  document.getElementById('v-legend').textContent = `Voltage [${vRange.dataMin.toFixed(2)} … ${vRange.dataMax.toFixed(2)}] V`;
+  document.getElementById('i-legend').textContent = `Current [${iRange.dataMin.toFixed(2)} … ${iRange.dataMax.toFixed(2)}] mA`;
+
+  if (CHART_SCALE_MODE === "split") {
+    drawYAxisLeft (ctx, vRange.lo, vRange.hi, plotL, plotR, topPx, botPx, '#58a6ff', 'Voltage (V)');
+    drawYAxisRight(ctx, iRange.lo, iRange.hi, plotL, plotR, topPx, botPx, '#f0883e', 'Current (mA)');
+    drawSeriesLine(ctx, vVals, vRange.lo, vRange.hi, plotL, plotR, topPx, botPx, '#58a6ff');
+    drawSeriesLine(ctx, iVals, iRange.lo, iRange.hi, plotL, plotR, topPx, botPx, '#f0883e');
+  } else {
+    const lo = Math.min(vRange.lo, iRange.lo);
+    const hi = Math.max(vRange.hi, iRange.hi);
+    drawYAxisLeft(ctx, lo, hi, plotL, plotR, topPx, botPx, '#c9d1d9', 'V (V) / I (mA)');
+    drawSeriesLine(ctx, vVals, lo, hi, plotL, plotR, topPx, botPx, '#58a6ff');
+    drawSeriesLine(ctx, iVals, lo, hi, plotL, plotR, topPx, botPx, '#f0883e');
+  }
+
+  const zLo = CHART_SCALE_MODE === "split" ? vRange.lo : Math.min(vRange.lo, iRange.lo);
+  const zHi = CHART_SCALE_MODE === "split" ? vRange.hi : Math.max(vRange.hi, iRange.hi);
+  if (zLo <= 0 && zHi >= 0) {
+    const y0 = yPixel(0, zLo, zHi, topPx, botPx);
+    ctx.strokeStyle = '#484f58';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(plotL, y0); ctx.lineTo(plotR, y0); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  drawXAxis(ctx, ts, plotL, plotR, topPx, botPx);
+
+  ctx.strokeStyle = '#30363d';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(plotL, topPx, plotR - plotL, botPx - topPx);
+}
