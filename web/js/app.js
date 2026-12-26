@@ -125,16 +125,16 @@ async function poll() {
   setTimeout(poll, pollIntervalMs);
 }
 
-const V_RANGES = [[1.9999e-3,"mV",1e3],[19.999e-3,"mV",1e3],[199.99e-3,"mV",1e3],
-                  [1.9999,"V",1],[19.999,"V",1],[199.99,"V",1],[1999.9,"V",1]];
-const I_RANGES = [[199.99e-3,"mA",1e3],
-                  [1.9999,"A",1],[19.999,"A",1]];
-const P_RANGES = [[1.9999e-3,"mW",1e3],[19.999e-3,"mW",1e3],[199.99e-3,"mW",1e3],
-                  [1.9999,"W",1],[19.999,"W",1],[199.99,"W",1]];
+const V_RANGES = [[9.9999e-3,"mV",1e3],[99.999e-3,"mV",1e3],[999.99e-3,"mV",1e3],
+                  [9.9999,"V",1],[99.999,"V",1],[999.99,"V",1],[9999.9,"V",1]];
+const I_RANGES = [[999.99e-3,"mA",1e3],
+                  [9.9999,"A",1],[99.999,"A",1]];
+const P_RANGES = [[9.9999e-3,"mW",1e3],[99.999e-3,"mW",1e3],[999.99e-3,"mW",1e3],
+                  [9.9999,"W",1],[99.999,"W",1],[999.99,"W",1]];
 
-const V_DEC = [2, 1, 0, 4, 3, 2, 1]
-const I_DEC = [1, 3, 2]
-const P_DEC = [2, 1, 0, 3, 2, 1]
+const V_DEC = [2, 1, 0, 3, 2, 1, 0]
+const I_DEC = [0, 2, 1]
+const P_DEC = [2, 1, 0, 2, 1, 0]
 
 function autoRange(valueBase, ranges, decs) {
   const sign = valueBase < 0 ? "-" : "";
