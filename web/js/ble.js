@@ -1,0 +1,107 @@
+const BLE_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const BLE_RX_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+const BLE_TX_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const BLE_DEVICE_NAME = 'INA226-SCPI';
+const BLE_CHUNK_SIZE = 20;
+const BLE_RESPONSE_TIMEOUT_MS = 1500;
+
+export class BLEClient {
+  constructor(onStatus, onConnectionChange) {
+    this._onStatus = onStatus;
+    this._onConnectionChange = onConnectionChange;
+    this._device = null;
+    this._rx = null;
+    this._tx = null;
+    this._queue = Promise.resolve();
+    this.connected = false;
+  }
+
+  async connect() {
+    const button = document.getElementById('btn-connect');
+    let device = null;
+    let stage = 'checking Web Bluetooth support';
+    button.disabled = true;
+    try {
+      if (!navigator.bluetooth) {
+        throw new Error('Web Bluetooth is unavailable. Use a supported browser on HTTPS or localhost.');
+      }
+
+      this._onStatus('Select INA226-SCPI...');
+      stage = 'opening the device picker';
+      device = await navigator.bluetooth.requestDevice({
+        filters: [{ name: BLE_DEVICE_NAME }],
+        optionalServices: [BLE_SERVICE_UUID]
+      });
+      device.addEventListener('gattserverdisconnected', () => {
+        this.connected = false;
+        this._device = null;
+        this._rx = null;
+        this._tx = null;
+        this._onConnectionChange(false);
+        this._onStatus('Disconnected');
+      }, { once: true });
+
+      stage = 'connecting to the device';
+      const server = await device.gatt.connect();
+      stage = 'discovering the UART service';
+      const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+      stage = 'finding the UART RX characteristic';
+      this._rx = await service.getCharacteristic(BLE_RX_UUID);
+      stage = 'finding the UART TX characteristic';
+      this._tx = await service.getCharacteristic(BLE_TX_UUID);
+      this._device = device;
+      this.connected = true;
+      this._onConnectionChange(true);
+      this._onStatus('BLE Connected', true);
+    } catch (error) {
+      this.connected = false;
+      this._device = null;
+      this._rx = null;
+      this._tx = null;
+      if (device?.gatt?.connected) device.gatt.disconnect();
+      this._onStatus(`Connect failed while ${stage}: ${error.message}`);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async query(command) {
+    const run = async () => {
+      if (!this.connected || !this._device?.gatt?.connected || !this._rx || !this._tx) {
+        throw new Error('BLE is not connected');
+      }
+
+      const previous = await this._tx.readValue();
+      const previousSequence = previous.byteLength ? previous.getUint8(0) : 0;
+      const bytes = new TextEncoder().encode(command + '\n');
+      for (let offset = 0; offset < bytes.length; offset += BLE_CHUNK_SIZE) {
+        const chunk = bytes.slice(offset, offset + BLE_CHUNK_SIZE);
+        if (this._rx.writeValueWithoutResponse) {
+          await this._rx.writeValueWithoutResponse(chunk);
+        } else {
+          await this._rx.writeValue(chunk);
+        }
+      }
+
+      const deadline = Date.now() + BLE_RESPONSE_TIMEOUT_MS;
+      let result = null;
+      while (Date.now() < deadline) {
+        const value = await this._tx.readValue();
+        if (value.byteLength && value.getUint8(0) !== previousSequence) {
+          const payload = new Uint8Array(value.buffer, value.byteOffset + 1, value.byteLength - 1);
+          result = new TextDecoder().decode(payload).trim();
+          break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+
+      if (result === null) throw new Error('Timed out waiting for a BLE response');
+      if (result.startsWith('ERR:')) throw new Error(result);
+      return result;
+    };
+
+    const queued = this._queue.then(run, run);
+    this._queue = queued.catch(() => {});
+    return queued;
+  }
+}
