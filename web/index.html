@@ -43,6 +43,23 @@
   </div>
 
   <section class="calibration-box">
+    <h3>Current setup <span>Settings are stored on this device</span></h3>
+    <p>Set the resistance of the shunt connected to the INA226. For a fine adjustment, hold a steady load, enter the trusted meter's current, then calibrate while that reading is stable.</p>
+    <div class="calibration-controls">
+      <label>Shunt resistance (Ω)
+        <input id="current-shunt" type="number" min="0.000001" max="100" step="any" value="0.0186">
+      </label>
+      <button id="current-shunt-save">Save shunt</button>
+      <label>Reference current (mA)
+        <input id="current-reference" type="number" step="any">
+      </label>
+      <button id="current-calibrate">Fine-tune current</button>
+      <button id="current-clear">Reset fine-tuning</button>
+      <span>Fine-tuning factor: <strong id="current-gain">--</strong></span>
+    </div>
+  </section>
+
+  <section class="calibration-box">
     <h3>Voltage calibration <span id="cal-count">0/10 calibration points</span></h3>
     <p>Set the input voltage, capture the device reading, then enter the voltage shown by your reference meter. Calibration is stored on this device.</p>
     <div class="calibration-controls">

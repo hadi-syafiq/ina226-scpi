@@ -16,13 +16,11 @@ The firmware currently uses these defaults:
 | INA226 SDA | GPIO 4 |
 | INA226 SCL | GPIO 3 |
 | I²C address | `0x40` |
-| Shunt resistance | `0.1 Ω` |
+| Shunt resistance | `0.0186 Ω` |
 
-Connect the INA226 module according to its board documentation, including its
-power and ground connections. If your wiring, I²C address, or shunt resistor
-differs, update the constants in `firmware/ina226.py`. The shunt value must
-match the resistor physically fitted to your module for current readings to be
-meaningful.
+Connect the INA226 according to its board documentation, including its power
+and ground connections. The dashboard lets you configure the resistance of the
+shunt actually connected to the INA226; its initial value is `0.0186 Ω`.
 
 Check the voltage and current limits of both your INA226 breakout board and
 the circuit under test before connecting them. Do not exceed the limits in
@@ -37,6 +35,7 @@ their datasheets.
    mpremote cp firmware/main.py :main.py
    mpremote cp firmware/ina226.py :ina226.py
    mpremote cp firmware/calibration.py :calibration.py
+   mpremote cp firmware/current_settings.py :current_settings.py
    mpremote cp firmware/scpi.py :scpi.py
    mpremote cp firmware/ble_scpi.py :ble_scpi.py
    ```
@@ -53,8 +52,9 @@ their datasheets.
   calibration, SCPI, and BLE.
 - `web/index.html` is the dashboard entry point. Styles and browser code are
   separated under `web/css/` and `web/js/`.
-- `web/js/app.js`, `ble.js`, `calibration.js`, and `chart.js` handle the
-  dashboard, BLE transport, calibration controls, and chart respectively.
+- `web/js/app.js`, `ble.js`, `current.js`, `calibration.js`, and `chart.js`
+  handle the dashboard, BLE transport, current settings, voltage calibration,
+  and chart respectively.
 
 The page adjusts its polling interval to the hardware averaging setting,
 based on the INA226's 1.1 ms conversion time per channel, with a 50 ms minimum
@@ -75,6 +75,11 @@ Commands are newline-terminated and sent over the BLE UART-style service.
 | `MEAS:POW?` or `MEAS:POWER?` | Calibrated power in milliwatts |
 | `MEAS:ALL?` | Comma-separated calibrated voltage (V), current (mA), and power (mW) |
 | `CONF:AVG n` | Set INA226 averaging to a supported sample count: 1, 4, 16, 64, 128, 256, 512, or 1024 |
+| `CONF:SHUNT?` | Query the configured shunt resistance in ohms |
+| `CONF:SHUNT ohms` | Set the shunt resistance in ohms (0.000001 to 100) |
+| `CAL:CURR?` | Query the current fine-tuning gain |
+| `CAL:CURR reference_mA` | Adjust current gain using the current measurement and a trusted reference reading |
+| `CAL:CURR:CLEAR` | Reset current fine-tuning gain to 1 |
 | `CAL:POINTS?` | Semicolon-separated `measured_V,reference_V` point pairs |
 | `CAL:ADD measured_V,reference_V` | Save a calibration point |
 | `CAL:CLEAR` | Clear calibration and use raw voltage |
@@ -91,9 +96,15 @@ reports raw INA226 voltage. Use **Clear calibration** to remove all saved
 points and return to raw readings. Calibration is stored in `calibration.json`
 on the ESP32-C3 filesystem and survives resets.
 
-Voltage readings and power use the device calibration. The browser still
-multiplies current by the existing `3.1` scale factor in `web/js/app.js`;
-change that value if your current setup needs a different adjustment.
+Current is computed from the configured shunt resistance. In the dashboard,
+set the value to match the shunt physically connected to the INA226. To fine
+adjust it, keep a steady load, enter the simultaneous trusted meter reading in
+mA, and choose **Fine-tune current**. This updates a single gain factor using
+the device's current reading at that time; **Reset fine-tuning** restores the
+shunt-based result. Shunt and fine-tuning settings are stored in
+`current_settings.json` on the ESP32-C3 filesystem and survive resets. Voltage
+readings use the existing voltage calibration, and power uses both calibrated
+voltage and corrected current.
 
 ## License
 
