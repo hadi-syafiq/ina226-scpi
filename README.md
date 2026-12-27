@@ -44,17 +44,21 @@ their datasheets.
 4. Run `python3 -m http.server 8000` from the repository root, then open
    `http://localhost:8000/web/` in Chrome or Edge. Web Bluetooth requires a
    secure context, so opening the HTML directly as a file will not work.
-5. Press **Connect** and choose `INA226-SCPI`.
+5. On the **Monitor** page, press **Connect device** and choose `INA226-SCPI`.
+   Open **Settings & calibration** to configure the shunt and voltage points;
+   connect again on that page if prompted. The theme button switches between
+   light and dark modes and remembers your choice in the browser.
 
 ## Repository layout
 
 - `firmware/main.py` starts the device; sibling modules handle the sensor,
   calibration, SCPI, and BLE.
-- `web/index.html` is the dashboard entry point. Styles and browser code are
-  separated under `web/css/` and `web/js/`.
-- `web/js/app.js`, `ble.js`, `current.js`, `calibration.js`, and `chart.js`
-  handle the dashboard, BLE transport, current settings, voltage calibration,
-  and chart respectively.
+- `web/index.html` is the monitoring dashboard; `web/settings.html` contains
+  current and voltage settings. Shared styles and browser code are separated
+  under `web/css/` and `web/js/`.
+- `web/js/app.js`, `ble.js`, `current.js`, `calibration.js`, `chart.js`,
+  `settings.js`, and `theme.js` handle monitoring, BLE, calibration, and the
+  shared color theme.
 
 The page adjusts its polling interval to the hardware averaging setting,
 based on the INA226's 1.1 ms conversion time per channel, with a 50 ms minimum

@@ -1,96 +1,91 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>INA226 Wireless Power Monitor</title>
-<link rel="stylesheet" href="./css/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>INA226 Monitor</title>
+  <link rel="stylesheet" href="./css/style.css">
 </head>
 <body>
-  <div class="header">
-    <div>
-      <h2 style="margin:0;">INA226 Wireless Power Monitor</h2>
-      <small id="idn" style="color:#8b949e;">Web Bluetooth · GATT read polling (notifications off)</small>
+  <header class="site-header">
+    <a class="brand" href="./index.html" aria-label="INA226 home">
+      <span class="brand-mark" aria-hidden="true">I</span>
+      <span><strong>INA226</strong><small>Wireless power monitor</small></span>
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a class="nav-link active" href="./index.html" aria-current="page">Monitor</a>
+      <a class="nav-link" href="./settings.html">Settings &amp; calibration</a>
+    </nav>
+    <div class="header-actions">
+      <span id="status" class="badge err" role="status" aria-live="polite">Disconnected</span>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch color theme">☼</button>
     </div>
-    <span id="status" class="badge err">Disconnected</span>
-  </div>
+  </header>
 
-  <div class="grid">
-    <div class="card">
-      <div class="label">Bus Voltage</div>
-      <div class="val v-color" id="v-val">0.0000 V</div>
-      <div class="sub" id="v-stats">Min: -- | Max: -- | Avg: -- | P-P: --</div>
-    </div>
-    <div class="card">
-      <div class="label">Current</div>
-      <div class="val i-color" id="i-val">0.0000 mA</div>
-      <div class="sub" id="i-stats">Min: -- | Max: -- | Avg: -- | P-P: --</div>
-    </div>
-    <div class="card">
-      <div class="label">Power</div>
-      <div class="val p-color" id="p-val">0.0000 mW</div>
-      <div class="sub" id="p-stats">Min: -- | Max: -- | Avg: -- | P-P: --</div>
-    </div>
-  </div>
+  <main class="page-shell">
+    <section class="page-intro">
+      <div>
+        <p class="eyebrow">LIVE INSTRUMENTATION</p>
+        <h1>Power monitor</h1>
+        <p class="intro-copy">Real-time readings from your INA226 over Bluetooth.</p>
+      </div>
+      <button class="button button-primary connect-button" id="btn-connect" type="button">Connect device</button>
+    </section>
 
-  <div class="chart-box">
-    <div class="legend">
-      <span><span class="dot" style="background:#58a6ff;"></span><span id="v-legend">Voltage</span></span>
-      <span><span class="dot" style="background:#f0883e;"></span><span id="i-legend">Current</span></span>
-      <span style="margin-left:auto;">Y-axis: bottom = min (0 unless negative), top = auto</span>
-    </div>
-    <canvas id="chart" width="920" height="260"></canvas>
-  </div>
+    <section class="metrics-grid" aria-label="Live measurements">
+      <article class="metric-card">
+        <div class="metric-heading"><span class="metric-icon voltage-icon" aria-hidden="true">↗</span><span class="label">Bus voltage</span></div>
+        <div class="val v-color" id="v-val">0.0000 V</div>
+        <div class="sub" id="v-stats">Min: -- · Max: --<br>Avg: -- · P-P: --</div>
+      </article>
+      <article class="metric-card">
+        <div class="metric-heading"><span class="metric-icon current-icon" aria-hidden="true">⟳</span><span class="label">Current</span></div>
+        <div class="val i-color" id="i-val">0.0000 mA</div>
+        <div class="sub" id="i-stats">Min: -- · Max: --<br>Avg: -- · P-P: --</div>
+      </article>
+      <article class="metric-card">
+        <div class="metric-heading"><span class="metric-icon power-icon" aria-hidden="true">ϟ</span><span class="label">Power</span></div>
+        <div class="val p-color" id="p-val">0.0000 mW</div>
+        <div class="sub" id="p-stats">Min: -- · Max: --<br>Avg: -- · P-P: --</div>
+      </article>
+    </section>
 
-  <section class="calibration-box">
-    <h3>Current setup <span>Settings are stored on this device</span></h3>
-    <p>Set the resistance of the shunt connected to the INA226. For a fine adjustment, hold a steady load, enter the trusted meter's current, then calibrate while that reading is stable.</p>
-    <div class="calibration-controls">
-      <label>Shunt resistance (Ω)
-        <input id="current-shunt" type="number" min="0.000001" max="100" step="any" value="0.0186">
-      </label>
-      <button id="current-shunt-save">Save shunt</button>
-      <label>Reference current (mA)
-        <input id="current-reference" type="number" step="any">
-      </label>
-      <button id="current-calibrate">Fine-tune current</button>
-      <button id="current-clear">Reset fine-tuning</button>
-      <span>Fine-tuning factor: <strong id="current-gain">--</strong></span>
-    </div>
-  </section>
+    <section class="panel chart-panel" aria-labelledby="chart-title">
+      <div class="panel-heading">
+        <div><p class="eyebrow">HISTORY</p><h2 id="chart-title">Voltage &amp; current</h2></div>
+        <span class="chart-window">Last 120 readings</span>
+      </div>
+      <div class="legend">
+        <span><span class="dot voltage-dot"></span><span id="v-legend">Voltage</span></span>
+        <span><span class="dot current-dot"></span><span id="i-legend">Current</span></span>
+      </div>
+      <canvas id="chart" aria-label="Live voltage and current chart"></canvas>
+    </section>
 
-  <section class="calibration-box">
-    <h3>Voltage calibration <span id="cal-count">0/10 calibration points</span></h3>
-    <p>Set the input voltage, capture the device reading, then enter the voltage shown by your reference meter. Calibration is stored on this device.</p>
-    <div class="calibration-controls">
-      <button id="cal-capture">Capture device voltage</button>
-      <label>Captured voltage (V)
-        <input id="cal-measured" type="number" min="0" max="36" step="0.0001" readonly>
-      </label>
-      <label>Reference-meter voltage (V)
-        <input id="cal-reference" type="number" min="0" max="36" step="any">
-      </label>
-      <button id="cal-add">Save point</button>
-      <button id="cal-clear">Clear calibration</button>
-    </div>
-    <ol id="cal-points"></ol>
-  </section>
+    <section class="panel controls-panel" aria-label="Monitoring controls">
+      <div class="panel-heading controls-heading">
+        <div><p class="eyebrow">ACQUISITION</p><h2>Monitoring controls</h2></div>
+        <a class="text-link" href="./settings.html">Configure sensor <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="controls">
+        <button class="button" id="btn-pause" type="button">Pause</button>
+        <button class="button" id="btn-reset" type="button">Reset min/max</button>
+        <button class="button" id="btn-export" type="button">Export CSV</button>
+        <label class="avg-select">Hardware averaging
+          <select id="avg-sel">
+            <option value="1">1× · Fast</option>
+            <option value="16">16×</option>
+            <option value="64" selected>64× · Default</option>
+            <option value="256">256× · Smooth</option>
+          </select>
+        </label>
+      </div>
+    </section>
+    <footer class="page-footer">INA226 · Web Bluetooth · GATT read polling</footer>
+  </main>
 
-  <div class="controls">
-    <button id="btn-connect">Connect</button>
-    <button id="btn-pause">Pause</button>
-    <button id="btn-reset">Reset Min/Max</button>
-    <button id="btn-export">Export CSV</button>
-    <label class="avg-select">Hardware Avg:
-      <select id="avg-sel">
-        <option value="1">1x (Fastest)</option>
-        <option value="16">16x</option>
-        <option value="64" selected>64x (Default)</option>
-        <option value="256">256x</option>
-      </select>
-    </label>
-  </div>
-
-<script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/theme.js"></script>
+  <script type="module" src="./js/app.js"></script>
 </body>
 </html>
