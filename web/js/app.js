@@ -1,5 +1,6 @@
 import { BLEClient } from './ble.js';
 import { setupCalibration } from './calibration.js';
+import { setupCurrentSettings } from './current.js';
 import { drawChart } from './chart.js';
 
 let paused = false;
@@ -47,10 +48,14 @@ const client = new BLEClient(
   (message, connected = false) => setConnectionStatus(message, connected),
   connected => {
     document.getElementById('btn-connect').innerText = connected ? 'Reconnect' : 'Connect';
-    if (connected) refreshCalibration().catch(error => setConnectionStatus(error.message));
+    if (connected) {
+      refreshCalibration().catch(error => setConnectionStatus(error.message));
+      refreshCurrentSettings().catch(error => setConnectionStatus(error.message));
+    }
   }
 );
 const refreshCalibration = setupCalibration(client, setConnectionStatus);
+const refreshCurrentSettings = setupCurrentSettings(client, setConnectionStatus, resetStats);
 
 function pollIntervalForAverage(samples) {
   return Math.max(MIN_POLL_INTERVAL_MS, Math.ceil(2 * INA226_CONVERSION_TIME_MS * samples));
@@ -79,7 +84,7 @@ async function poll() {
     }
 
     let v = fields[0];
-    let i = fields[1] * CURRENT_SCALE;
+    let i = fields[1];
     if (Math.abs(v) < 0.001) v = 0;
     if (Math.abs(i) < 5) i = 0;
     const p = v * i;

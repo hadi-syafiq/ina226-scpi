@@ -5,9 +5,10 @@ AVG_MAP = {1: 0, 4: 1, 16: 2, 64: 3, 128: 4, 256: 5, 512: 6, 1024: 7}
 
 
 class SCPI:
-    def __init__(self, sensor, calibration):
+    def __init__(self, sensor, calibration, current_settings=None):
         self._sensor = sensor
         self._calibration = calibration
+        self._current_settings = current_settings
 
     def handle(self, command):
         command = command.strip()
@@ -62,6 +63,39 @@ class SCPI:
                 return "OK"
             except OSError:
                 return "ERR:CAL_STORAGE"
+        if self._current_settings is not None:
+            if upper == "CONF:SHUNT?":
+                return "{:.9f}".format(self._current_settings.shunt_ohms)
+            if upper.startswith("CONF:SHUNT "):
+                try:
+                    value = float(command[len("CONF:SHUNT "):].strip())
+                    self._current_settings.set_shunt(value)
+                    return "OK"
+                except ValueError:
+                    return "ERR:INVALID_SHUNT"
+                except OSError:
+                    return "ERR:CAL_STORAGE"
+            if upper == "CAL:CURR?":
+                return "{:.6f}".format(self._current_settings.gain)
+            if upper.startswith("CAL:CURR "):
+                try:
+                    reference_ma = float(command[len("CAL:CURR "):].strip())
+                except ValueError:
+                    return "ERR:INVALID_CURR_CAL"
+                measured_ma = self._sensor.measurements()[1]
+                try:
+                    self._current_settings.set_reference(measured_ma, reference_ma)
+                    return "OK"
+                except ValueError:
+                    return "ERR:INVALID_CURR_CAL"
+                except OSError:
+                    return "ERR:CAL_STORAGE"
+            if upper == "CAL:CURR:CLEAR":
+                try:
+                    self._current_settings.clear_reference()
+                    return "OK"
+                except OSError:
+                    return "ERR:CAL_STORAGE"
         if upper.startswith("CONF:AVG "):
             try:
                 samples = int(command.split()[1])

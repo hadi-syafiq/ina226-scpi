@@ -4,11 +4,12 @@ from machine import Pin, I2C
 SDA_PIN = 4
 SCL_PIN = 3
 INA226_ADDR = 0x40
-SHUNT_OHMS = 0.1
+SHUNT_OHMS = 0.0186
 
 
 class INA226:
-    def __init__(self):
+    def __init__(self, current_settings=None):
+        self._current_settings = current_settings
         self._i2c = I2C(0, scl=Pin(SCL_PIN), sda=Pin(SDA_PIN), freq=400000)
         if INA226_ADDR not in self._i2c.scan():
             raise RuntimeError("INA226 not found! Check SDA/SCL wiring.")
@@ -24,7 +25,12 @@ class INA226:
     def measurements(self):
         bus_v = self.read_reg(0x02) * 0.00125
         shunt_v = self.read_reg(0x01, signed=True) * 0.0000025
-        curr_ma = (shunt_v / SHUNT_OHMS) * 1000.0
+        shunt_ohms = SHUNT_OHMS
+        gain = 1.0
+        if self._current_settings is not None:
+            shunt_ohms = self._current_settings.shunt_ohms
+            gain = self._current_settings.gain
+        curr_ma = (shunt_v / shunt_ohms) * 1000.0 * gain
         return bus_v, curr_ma, bus_v * curr_ma
 
     def set_average(self, samples):
