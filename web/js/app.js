@@ -1,6 +1,4 @@
 import { BLEClient } from './ble.js';
-import { setupCalibration } from './calibration.js';
-import { setupCurrentSettings } from './current.js';
 import { drawChart } from './chart.js';
 
 let paused = false;
@@ -47,15 +45,9 @@ async function setAvg(n) {
 const client = new BLEClient(
   (message, connected = false) => setConnectionStatus(message, connected),
   connected => {
-    document.getElementById('btn-connect').innerText = connected ? 'Reconnect' : 'Connect';
-    if (connected) {
-      refreshCalibration().catch(error => setConnectionStatus(error.message));
-      refreshCurrentSettings().catch(error => setConnectionStatus(error.message));
-    }
+    document.getElementById('btn-connect').innerText = connected ? 'Reconnect' : 'Connect device';
   }
 );
-const refreshCalibration = setupCalibration(client, setConnectionStatus);
-const refreshCurrentSettings = setupCurrentSettings(client, setConnectionStatus, resetStats);
 
 function pollIntervalForAverage(samples) {
   return Math.max(MIN_POLL_INTERVAL_MS, Math.ceil(2 * INA226_CONVERSION_TIME_MS * samples));
@@ -162,4 +154,7 @@ document.getElementById('btn-pause').addEventListener('click', () => {
 document.getElementById('btn-reset').addEventListener('click', resetStats);
 document.getElementById('btn-export').addEventListener('click', downloadCSV);
 document.getElementById('avg-sel').addEventListener('change', event => setAvg(event.target.value));
+window.addEventListener('resize', () => drawChart(history));
+window.addEventListener('themechange', () => drawChart(history));
+drawChart(history);
 poll();
