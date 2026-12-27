@@ -49,6 +49,9 @@ their datasheets.
    both views share the same page so changing views keeps the BLE connection.
    The theme button switches between light and dark modes and remembers your
    choice in the browser.
+   The dashboard loads IBM Plex Sans from Google Fonts for measurement
+   readouts; if that request is unavailable, it falls back to the system sans
+   serif. Interface icons are inline SVGs, so they require no icon package.
 
 ## Repository layout
 
