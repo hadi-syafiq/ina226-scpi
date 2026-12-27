@@ -1,5 +1,7 @@
 import { BLEClient } from './ble.js';
 import { drawChart } from './chart.js';
+import { setupCalibration } from './calibration.js';
+import { setupCurrentSettings } from './current.js';
 
 let paused = false;
 let history = [];
@@ -46,8 +48,44 @@ const client = new BLEClient(
   (message, connected = false) => setConnectionStatus(message, connected),
   connected => {
     document.getElementById('btn-connect').innerText = connected ? 'Reconnect' : 'Connect device';
+    document.getElementById('btn-connect-settings').innerText = connected ? 'Reconnect' : 'Connect device';
+    if (connected) refreshSettings().catch(error => setConnectionStatus(error.message));
   }
 );
+
+const refreshCalibration = setupCalibration(client, setConnectionStatus);
+const refreshCurrentSettings = setupCurrentSettings(client, setConnectionStatus, resetStats);
+
+async function refreshSettings() {
+  await Promise.all([refreshCalibration(), refreshCurrentSettings()]);
+}
+
+function setView(view) {
+  const showSettings = view === 'settings';
+  document.getElementById('monitor-view').hidden = showSettings;
+  document.getElementById('settings-view').hidden = !showSettings;
+  document.querySelector('main').classList.toggle('settings-shell', showSettings);
+  document.querySelectorAll('.site-nav [data-view]').forEach(link => {
+    const active = link.dataset.view === view;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  if (!showSettings) drawChart(history);
+  if (showSettings && client.connected) {
+    refreshSettings().catch(error => setConnectionStatus(error.message));
+  }
+}
+
+document.querySelectorAll('[data-view]').forEach(link => {
+  link.addEventListener('click', () => {
+    const view = link.dataset.view;
+    if (location.hash !== `#${view}`) location.hash = view;
+    else setView(view);
+  });
+});
+window.addEventListener('hashchange', () => setView(location.hash === '#settings' ? 'settings' : 'monitor'));
+setView(location.hash === '#settings' ? 'settings' : 'monitor');
 
 function pollIntervalForAverage(samples) {
   return Math.max(MIN_POLL_INTERVAL_MS, Math.ceil(2 * INA226_CONVERSION_TIME_MS * samples));
@@ -147,6 +185,7 @@ const fmtI = (i_mA) => autoRange(i_mA / 1000, I_RANGES, I_DEC);
 const fmtP = (p_mW) => autoRange(p_mW / 1000, P_RANGES, P_DEC);
 
 document.getElementById('btn-connect').addEventListener('click', () => client.connect());
+document.getElementById('btn-connect-settings').addEventListener('click', () => client.connect());
 document.getElementById('btn-pause').addEventListener('click', () => {
   paused = !paused;
   document.getElementById('btn-pause').innerText = paused ? 'Resume' : 'Pause';

@@ -3,79 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1220">
   <title>Sensor settings · INA226</title>
-  <link rel="stylesheet" href="./css/style.css">
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="./index.html" aria-label="INA226 home">
-      <span class="brand-mark" aria-hidden="true">I</span>
-      <span><strong>INA226</strong><small>Wireless power monitor</small></span>
-    </a>
-    <nav class="site-nav" aria-label="Main navigation">
-      <a class="nav-link" href="./index.html">Monitor</a>
-      <a class="nav-link active" href="./settings.html" aria-current="page">Settings &amp; calibration</a>
-    </nav>
-    <div class="header-actions">
-      <span id="status" class="badge err" role="status" aria-live="polite">Disconnected</span>
-      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch color theme">☼</button>
-    </div>
-  </header>
-
-  <main class="page-shell settings-shell">
-    <section class="page-intro">
-      <div>
-        <p class="eyebrow">DEVICE CONFIGURATION</p>
-        <h1>Settings &amp; calibration</h1>
-        <p class="intro-copy">Tune current and voltage readings. Changes are saved on the connected device.</p>
-      </div>
-      <button class="button button-primary connect-button" id="btn-connect" type="button">Connect device</button>
-    </section>
-
-    <section class="panel settings-card" aria-labelledby="current-title">
-      <div class="panel-heading">
-        <div><p class="eyebrow">CURRENT</p><h2 id="current-title">Shunt &amp; fine-tuning</h2></div>
-        <span class="setting-value">Gain <strong id="current-gain">--</strong></span>
-      </div>
-      <p class="section-copy">Set the resistance of the shunt connected to the INA226. For a fine adjustment, hold a steady load, enter the trusted meter's current, then calibrate while that reading is stable.</p>
-      <div class="settings-form">
-        <label class="field">Shunt resistance <span>(Ω)</span>
-          <input id="current-shunt" type="number" min="0.000001" max="100" step="any" value="0.0186">
-        </label>
-        <button class="button button-primary" id="current-shunt-save" type="button">Save shunt</button>
-        <label class="field">Reference current <span>(mA)</span>
-          <input id="current-reference" type="number" step="any" inputmode="decimal" placeholder="e.g. 125.4">
-        </label>
-        <button class="button" id="current-calibrate" type="button">Fine-tune current</button>
-        <button class="button button-danger" id="current-clear" type="button">Reset fine-tuning</button>
-      </div>
-    </section>
-
-    <section class="panel settings-card" aria-labelledby="voltage-title">
-      <div class="panel-heading">
-        <div><p class="eyebrow">VOLTAGE</p><h2 id="voltage-title">Calibration points</h2></div>
-        <span class="setting-value" id="cal-count">0/10 calibration points</span>
-      </div>
-      <p class="section-copy">Apply a known input voltage, capture the device reading, then enter the voltage shown by your reference meter. Calibration is stored on this device.</p>
-      <div class="settings-form voltage-form">
-        <button class="button button-primary" id="cal-capture" type="button">Capture device voltage</button>
-        <label class="field">Captured voltage <span>(V)</span>
-          <input id="cal-measured" type="number" min="0" max="36" step="0.0001" readonly placeholder="Capture a reading">
-        </label>
-        <label class="field">Reference meter <span>(V)</span>
-          <input id="cal-reference" type="number" min="0" max="36" step="any" inputmode="decimal" placeholder="e.g. 12.000">
-        </label>
-        <button class="button" id="cal-add" type="button">Save point</button>
-        <button class="button button-danger" id="cal-clear" type="button">Clear calibration</button>
-      </div>
-      <ol class="calibration-points" id="cal-points" aria-live="polite"></ol>
-    </section>
-
-    <footer class="page-footer"><a class="text-link" href="./index.html">← Back to monitoring</a></footer>
-  </main>
-
-  <script type="module" src="./js/theme.js"></script>
-  <script type="module" src="./js/settings.js"></script>
+  <p>Settings and calibration now share the Monitor page to keep the Bluetooth connection active.</p>
+  <p><a href="./index.html#settings">Open settings &amp; calibration</a></p>
+  <script>window.location.replace('./index.html#settings');</script>
 </body>
 </html>

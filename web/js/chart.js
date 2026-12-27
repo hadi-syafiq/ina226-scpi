@@ -47,7 +47,7 @@ function drawYAxisLeft(ctx, lo, hi, plotL, plotR, topPx, botPx, color, title, gr
   const step  = niceStep(span, 5);
   const first = Math.ceil(lo / step) * step;
   const dec   = Math.max(0, -Math.floor(Math.log10(step)));
-  ctx.font = '12px Consolas, monospace';
+  ctx.font = '13px Consolas, monospace';
   ctx.textBaseline = 'middle';
   ctx.textAlign    = 'right';
   for (let t = first; t <= hi + 1e-12; t += step) {
@@ -74,7 +74,7 @@ function drawYAxisRight(ctx, lo, hi, plotL, plotR, topPx, botPx, color, title, g
   const step  = niceStep(span, 5);
   const first = Math.ceil(lo / step) * step;
   const dec   = Math.max(0, -Math.floor(Math.log10(step)));
-  ctx.font = '12px Consolas, monospace';
+  ctx.font = '13px Consolas, monospace';
   ctx.textBaseline = 'middle';
   ctx.textAlign    = 'left';
   for (let t = first; t <= hi + 1e-12; t += step) {
@@ -100,7 +100,7 @@ function drawXAxis(ctx, ts, plotL, plotR, topPx, botPx, axisColor, borderColor) 
   const span = (ts[ts.length - 1] - ts[0]) / 1000;
   if (span <= 0) return;
   const step  = niceStep(span, 6);
-  ctx.font = '12px Consolas, monospace';
+  ctx.font = '13px Consolas, monospace';
   ctx.fillStyle    = axisColor;
   ctx.textAlign    = 'center';
   ctx.textBaseline = 'top';
@@ -159,7 +159,7 @@ export function drawChart(history) {
 
   if (history.length < 2) {
     ctx.fillStyle = axisColor;
-    ctx.font = '12px Consolas, monospace';
+    ctx.font = '13px Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('waiting for samples...', W / 2, H / 2);
