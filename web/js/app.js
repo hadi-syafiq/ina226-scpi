@@ -4,6 +4,9 @@ import { setupCalibration } from './calibration.js';
 import { setupCurrentSettings } from './current.js';
 
 let paused = false;
+let sessionState = 'active';
+let connectionState = 'disconnected';
+let lastSuccessfulSampleAt = 0;
 let history = [];
 let logRows = [["Timestamp","Voltage_V","Current_mA","Power_mW","V_display","I_display","P_display"]];
 const CURRENT_SCALE = 3.1;
@@ -27,12 +30,57 @@ function resetStats() {
 
 const INA226_CONVERSION_TIME_MS = 1.1;
 const MIN_POLL_INTERVAL_MS = 50;
+const STALE_SAMPLE_AFTER_MS = 2500;
 let pollIntervalMs = pollIntervalForAverage(64);
 
 function setConnectionStatus(message, connected = false) {
   const status = document.getElementById('status');
   status.innerText = message;
   status.className = connected ? 'badge ok' : 'badge err';
+}
+
+function setConnectionState(state) {
+  connectionState = state;
+  lastSuccessfulSampleAt = 0;
+  if (state === 'connected') setConnectionStatus('BLE Connected', true);
+  else if (state === 'connecting') setConnectionStatus('Connecting…');
+  else setConnectionStatus('Disconnected');
+  updateSessionStatus();
+}
+
+function updateSessionStatus() {
+  const status = document.getElementById('session-status');
+  let label = 'Session active';
+  let state = 'active';
+  if (sessionState === 'paused') {
+    label = 'Session paused';
+    state = 'paused';
+  } else if (connectionState === 'disconnected') {
+    label = 'Session inactive · Disconnected';
+    state = 'inactive';
+  } else if (connectionState === 'connecting') {
+    label = 'Session active · Connecting';
+    state = 'connecting';
+  } else if (isSampleStale()) {
+    label = 'Session active · Stale';
+    state = 'stale';
+  } else {
+    label = 'Session active · Live';
+  }
+  status.textContent = label;
+  status.dataset.state = state;
+  document.querySelector('.metrics-grid')?.classList.toggle('is-stale', state === 'stale');
+}
+
+function isSampleStale() {
+  return connectionState === 'connected'
+    && sessionState === 'active'
+    && (!lastSuccessfulSampleAt || Date.now() - lastSuccessfulSampleAt > STALE_SAMPLE_AFTER_MS);
+}
+
+function checkSampleFreshness() {
+  updateSessionStatus();
+  setTimeout(checkSampleFreshness, 500);
 }
 
 async function setAvg(n) {
@@ -50,7 +98,8 @@ const client = new BLEClient(
     document.getElementById('btn-connect').innerText = connected ? 'Reconnect' : 'Connect device';
     document.getElementById('btn-connect-settings').innerText = connected ? 'Reconnect' : 'Connect device';
     if (connected) refreshSettings().catch(error => setConnectionStatus(error.message));
-  }
+  },
+  setConnectionState
 );
 
 const refreshCalibration = setupCalibration(client, setConnectionStatus);
@@ -117,6 +166,8 @@ async function poll() {
     let i = fields[1];
     if (Math.abs(v) < 0.001) v = 0;
     if (Math.abs(i) < 5) i = 0;
+    lastSuccessfulSampleAt = Date.now();
+    updateSessionStatus();
     const p = v * i;
     const vDisplay = fmtV(v);
     const iDisplay = fmtI(i);
@@ -188,7 +239,10 @@ document.getElementById('btn-connect').addEventListener('click', () => client.co
 document.getElementById('btn-connect-settings').addEventListener('click', () => client.connect());
 document.getElementById('btn-pause').addEventListener('click', () => {
   paused = !paused;
+  sessionState = paused ? 'paused' : 'active';
   document.getElementById('btn-pause').innerText = paused ? 'Resume' : 'Pause';
+  if (!paused) lastSuccessfulSampleAt = 0;
+  updateSessionStatus();
 });
 document.getElementById('btn-reset').addEventListener('click', resetStats);
 document.getElementById('btn-export').addEventListener('click', downloadCSV);
@@ -196,4 +250,5 @@ document.getElementById('avg-sel').addEventListener('change', event => setAvg(ev
 window.addEventListener('resize', () => drawChart(history));
 window.addEventListener('themechange', () => drawChart(history));
 drawChart(history);
+checkSampleFreshness();
 poll();

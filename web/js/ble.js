@@ -6,9 +6,10 @@ const BLE_CHUNK_SIZE = 20;
 const BLE_RESPONSE_TIMEOUT_MS = 1500;
 
 export class BLEClient {
-  constructor(onStatus, onConnectionChange) {
+  constructor(onStatus, onConnectionChange, onConnectionState) {
     this._onStatus = onStatus;
     this._onConnectionChange = onConnectionChange;
+    this._onConnectionState = onConnectionState;
     this._device = null;
     this._rx = null;
     this._tx = null;
@@ -17,10 +18,11 @@ export class BLEClient {
   }
 
   async connect() {
-    const button = document.getElementById('btn-connect');
+    const buttons = document.querySelectorAll('.connect-button');
     let device = null;
     let stage = 'checking Web Bluetooth support';
-    button.disabled = true;
+    buttons.forEach(button => { button.disabled = true; });
+    this._onConnectionState?.('connecting');
     try {
       if (!navigator.bluetooth) {
         throw new Error('Web Bluetooth is unavailable. Use a supported browser on HTTPS or localhost.');
@@ -38,6 +40,7 @@ export class BLEClient {
         this._rx = null;
         this._tx = null;
         this._onConnectionChange(false);
+        this._onConnectionState?.('disconnected');
         this._onStatus('Disconnected');
       }, { once: true });
 
@@ -52,6 +55,7 @@ export class BLEClient {
       this._device = device;
       this.connected = true;
       this._onConnectionChange(true);
+      this._onConnectionState?.('connected');
       this._onStatus('BLE Connected', true);
     } catch (error) {
       this.connected = false;
@@ -59,9 +63,10 @@ export class BLEClient {
       this._rx = null;
       this._tx = null;
       if (device?.gatt?.connected) device.gatt.disconnect();
+      this._onConnectionState?.('disconnected');
       this._onStatus(`Connect failed while ${stage}: ${error.message}`);
     } finally {
-      button.disabled = false;
+      buttons.forEach(button => { button.disabled = false; });
     }
   }
 
