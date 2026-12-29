@@ -8,8 +8,13 @@ let sessionState = 'active';
 let connectionState = 'disconnected';
 let lastSuccessfulSampleAt = 0;
 let history = [];
-let logRows = [["Timestamp","Voltage_V","Current_mA","Power_mW","V_display","I_display","P_display"]];
-const CURRENT_SCALE = 3.1;
+let logRows = [["Timestamp","Voltage_V","Current_mA","Power_mW","V_display","I_display","P_display","Sample_Sequence","Data_Quality"]];
+let streamActive = false;
+let dataIncomplete = false;
+let missingSamples = 0;
+let samplePeriodMs = 2 * 2.116;
+let chartDrawScheduled = false;
+let latestSampleDisplay = null;
 let stats = {
   vMin: Infinity, vMax: -Infinity, vSum: 0,
   iMin: Infinity, iMax: -Infinity, iSum: 0,
@@ -25,13 +30,15 @@ function resetStats() {
     n: 0
   };
   history = [];
-  logRows = [["Timestamp","Voltage_V","Current_mA","Power_mW","V_display","I_display","P_display"]];
+  logRows = [["Timestamp","Voltage_V","Current_mA","Power_mW","V_display","I_display","P_display","Sample_Sequence","Data_Quality"]];
+  dataIncomplete = false;
+  missingSamples = 0;
+  const warning = document.getElementById('sample-warning');
+  warning.hidden = true;
+  warning.textContent = '';
 }
 
-const INA226_CONVERSION_TIME_MS = 1.1;
-const MIN_POLL_INTERVAL_MS = 50;
 const STALE_SAMPLE_AFTER_MS = 2500;
-let pollIntervalMs = pollIntervalForAverage(64);
 
 function setConnectionStatus(message, connected = false) {
   const status = document.getElementById('status');
@@ -40,6 +47,10 @@ function setConnectionStatus(message, connected = false) {
 }
 
 function setConnectionState(state) {
+  if (state === 'disconnected' && streamActive) {
+    markDataIncomplete(0, 'Connection lost while streaming');
+    streamActive = false;
+  }
   connectionState = state;
   lastSuccessfulSampleAt = 0;
   if (state === 'connected') setConnectionStatus('BLE Connected', true);
@@ -75,10 +86,12 @@ function updateSessionStatus() {
 function isSampleStale() {
   return connectionState === 'connected'
     && sessionState === 'active'
+    && streamActive
     && (!lastSuccessfulSampleAt || Date.now() - lastSuccessfulSampleAt > STALE_SAMPLE_AFTER_MS);
 }
 
 function checkSampleFreshness() {
+  if (isSampleStale() && !dataIncomplete) markDataIncomplete(0, 'Sample stream stalled');
   updateSessionStatus();
   setTimeout(checkSampleFreshness, 500);
 }
@@ -86,10 +99,119 @@ function checkSampleFreshness() {
 async function setAvg(n) {
   try {
     await client.query('CONF:AVG ' + n);
-    pollIntervalMs = pollIntervalForAverage(Number(n));
+    samplePeriodMs = 2 * 2.116 * Number(n);
+    return true;
+  } catch (error) {
+    setConnectionStatus(error.message);
+    return false;
+  }
+}
+
+function markDataIncomplete(missing, reason) {
+  dataIncomplete = true;
+  missingSamples += missing;
+  for (const row of logRows.slice(1)) row[8] = 'incomplete';
+  const detail = missingSamples
+    ? `${missingSamples} sample(s) missing`
+    : 'sample gap or overflow detected';
+  const warning = document.getElementById('sample-warning');
+  warning.textContent = `${reason}: ${detail}. Min/max may be incomplete.`;
+  warning.hidden = false;
+}
+
+function scheduleChartDraw() {
+  if (chartDrawScheduled) return;
+  chartDrawScheduled = true;
+  requestAnimationFrame(() => {
+    chartDrawScheduled = false;
+    renderMetrics();
+    drawChart(history);
+    updateSessionStatus();
+  });
+}
+
+function renderMetrics() {
+  if (!latestSampleDisplay || !stats.n) return;
+  document.getElementById('v-val').innerText = latestSampleDisplay.v;
+  document.getElementById('i-val').innerText = latestSampleDisplay.i;
+  document.getElementById('p-val').innerText = latestSampleDisplay.p;
+  document.getElementById('v-stats').innerHTML =
+    `Min: ${fmtV(stats.vMin)} | Max: ${fmtV(stats.vMax)}<br>` +
+    `Avg: ${fmtV(stats.vSum / stats.n)} | P-P: ${fmtV(stats.vMax - stats.vMin)}`;
+  document.getElementById('i-stats').innerHTML =
+    `Min: ${fmtI(stats.iMin)} | Max: ${fmtI(stats.iMax)}<br>` +
+    `Avg: ${fmtI(stats.iSum / stats.n)} | P-P: ${fmtI(stats.iMax - stats.iMin)}`;
+  document.getElementById('p-stats').innerHTML =
+    `Min: ${fmtP(stats.pMin)} | Max: ${fmtP(stats.pMax)}<br>` +
+    `Avg: ${fmtP(stats.pSum / stats.n)} | P-P: ${fmtP(stats.pMax - stats.pMin)}`;
+}
+
+function recordSample(sample, gapBefore, receivedAt, lastSequence) {
+  let v = sample.voltage;
+  let i = sample.current;
+  if (Math.abs(v) < 0.001) v = 0;
+  if (Math.abs(i) < 5) i = 0;
+  const p = v * i;
+  const vDisplay = fmtV(v);
+  const iDisplay = fmtI(i);
+  const pDisplay = fmtP(p);
+  const samplesAfter = (lastSequence - sample.sequence + 0x8000) & 0x7fff;
+  const t = receivedAt - samplesAfter * samplePeriodMs;
+
+  stats.vMin = Math.min(stats.vMin, v); stats.vMax = Math.max(stats.vMax, v); stats.vSum += v;
+  stats.iMin = Math.min(stats.iMin, i); stats.iMax = Math.max(stats.iMax, i); stats.iSum += i;
+  stats.pMin = Math.min(stats.pMin, p); stats.pMax = Math.max(stats.pMax, p); stats.pSum += p;
+  stats.n += 1;
+
+  latestSampleDisplay = { v: vDisplay, i: iDisplay, p: pDisplay };
+
+  history.push({ t, v, i, p, gapBefore });
+  if (history.length > 120) history.shift();
+  logRows.push([
+    new Date(t).toISOString(),
+    v.toFixed(6), i.toFixed(6), p.toFixed(6),
+    vDisplay, iDisplay, pDisplay,
+    String(sample.sequence), dataIncomplete ? 'incomplete' : 'complete'
+  ]);
+}
+
+function handleSampleBatch(samples, info) {
+  if (!streamActive || paused) return;
+  if (info.gap) {
+    markDataIncomplete(info.missing, info.overflow ? 'BLE sample overflow' : 'BLE sample gap');
+  }
+
+  const receivedAt = Date.now();
+  const lastSequence = samples[samples.length - 1].sequence;
+  for (const sample of samples) {
+    recordSample(sample, sample.gapBefore, receivedAt, lastSequence);
+  }
+  lastSuccessfulSampleAt = receivedAt;
+  scheduleChartDraw();
+}
+
+async function startSampleStream() {
+  if (!client.connected || paused || streamActive || !document.getElementById('settings-view').hidden) return;
+  streamActive = true;
+  lastSuccessfulSampleAt = 0;
+  try {
+    await client.startSampleStream();
+    updateSessionStatus();
+  } catch (error) {
+    streamActive = false;
+    setConnectionStatus(error.message);
+  }
+}
+
+async function stopSampleStream() {
+  if (!client.connected || !streamActive) return;
+  streamActive = false;
+  try {
+    await client.stopSampleStream();
   } catch (error) {
     setConnectionStatus(error.message);
   }
+  updateSessionStatus();
 }
 
 const client = new BLEClient(
@@ -97,9 +219,15 @@ const client = new BLEClient(
   connected => {
     document.getElementById('btn-connect').innerText = connected ? 'Reconnect' : 'Connect device';
     document.getElementById('btn-connect-settings').innerText = connected ? 'Reconnect' : 'Connect device';
-    if (connected) refreshSettings().catch(error => setConnectionStatus(error.message));
+    if (connected) {
+      refreshSettings()
+        .then(() => setAvg(document.getElementById('avg-sel').value))
+        .then(configured => configured && startSampleStream())
+        .catch(error => setConnectionStatus(error.message));
+    }
   },
-  setConnectionState
+  setConnectionState,
+  handleSampleBatch
 );
 
 const refreshCalibration = setupCalibration(client, setConnectionStatus);
@@ -122,7 +250,10 @@ function setView(view) {
   });
   if (!showSettings) drawChart(history);
   if (showSettings && client.connected) {
+    stopSampleStream();
     refreshSettings().catch(error => setConnectionStatus(error.message));
+  } else if (!showSettings && client.connected) {
+    startSampleStream();
   }
 }
 
@@ -136,10 +267,6 @@ document.querySelectorAll('[data-view]').forEach(link => {
 window.addEventListener('hashchange', () => setView(location.hash === '#settings' ? 'settings' : 'monitor'));
 setView(location.hash === '#settings' ? 'settings' : 'monitor');
 
-function pollIntervalForAverage(samples) {
-  return Math.max(MIN_POLL_INTERVAL_MS, Math.ceil(2 * INA226_CONVERSION_TIME_MS * samples));
-}
-
 function downloadCSV() {
   const csv = logRows.map(r => r.join(',')).join('\r\n');
   const a = document.createElement('a');
@@ -147,68 +274,6 @@ function downloadCSV() {
   a.download = 'ina226_log.csv';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
-async function poll() {
-  if (!client.connected || paused) {
-    setTimeout(poll, pollIntervalMs);
-    return;
-  }
-
-  try {
-    const raw = await client.query('MEAS:ALL?');
-    const fields = raw.split(',').map(value => Number(value.trim()));
-    if (fields.length !== 3 || fields.some(value => !Number.isFinite(value))) {
-      throw new Error(`Unexpected MEAS:ALL? response: ${raw}`);
-    }
-
-    let v = fields[0];
-    let i = fields[1];
-    if (Math.abs(v) < 0.001) v = 0;
-    if (Math.abs(i) < 5) i = 0;
-    lastSuccessfulSampleAt = Date.now();
-    updateSessionStatus();
-    const p = v * i;
-    const vDisplay = fmtV(v);
-    const iDisplay = fmtI(i);
-    const pDisplay = fmtP(p);
-
-    setConnectionStatus('BLE Connected', true);
-    document.getElementById('v-val').innerText = vDisplay;
-    document.getElementById('i-val').innerText = iDisplay;
-    document.getElementById('p-val').innerText = pDisplay;
-
-    stats.vMin = Math.min(stats.vMin, v); stats.vMax = Math.max(stats.vMax, v); stats.vSum += v;
-    stats.iMin = Math.min(stats.iMin, i); stats.iMax = Math.max(stats.iMax, i); stats.iSum += i;
-    stats.pMin = Math.min(stats.pMin, p); stats.pMax = Math.max(stats.pMax, p); stats.pSum += p;
-    stats.n += 1;
-
-    const vP2P = stats.vMax - stats.vMin;
-    const iP2P = stats.iMax - stats.iMin;
-    const pP2P = stats.pMax - stats.pMin;
-
-    document.getElementById('v-stats').innerHTML =
-      `Min: ${fmtV(stats.vMin)} | Max: ${fmtV(stats.vMax)}<br>` +
-      `Avg: ${fmtV(stats.vSum / stats.n)} | P-P: ${fmtV(vP2P)}`;
-    document.getElementById('i-stats').innerHTML =
-      `Min: ${fmtI(stats.iMin)} | Max: ${fmtI(stats.iMax)}<br>` +
-      `Avg: ${fmtI(stats.iSum / stats.n)} | P-P: ${fmtI(iP2P)}`;
-    document.getElementById('p-stats').innerHTML =
-      `Min: ${fmtP(stats.pMin)} | Max: ${fmtP(stats.pMax)}<br>` +
-      `Avg: ${fmtP(stats.pSum / stats.n)} | P-P: ${fmtP(pP2P)}`;
-
-    history.push({ t: Date.now(), v, i, p });
-    if (history.length > 120) history.shift();
-    logRows.push([
-      new Date().toISOString(),
-      v.toFixed(6), i.toFixed(6), p.toFixed(6),
-      vDisplay, iDisplay, pDisplay
-    ]);
-    drawChart(history);
-  } catch (error) {
-    setConnectionStatus(error.message);
-  }
-  setTimeout(poll, pollIntervalMs);
 }
 
 const V_RANGES = [[9.9999e-3,"mV",1e3],[99.999e-3,"mV",1e3],[999.99e-3,"mV",1e3],
@@ -242,6 +307,8 @@ document.getElementById('btn-pause').addEventListener('click', () => {
   sessionState = paused ? 'paused' : 'active';
   document.getElementById('btn-pause').innerText = paused ? 'Resume' : 'Pause';
   if (!paused) lastSuccessfulSampleAt = 0;
+  if (paused) stopSampleStream();
+  else startSampleStream();
   updateSessionStatus();
 });
 document.getElementById('btn-reset').addEventListener('click', resetStats);
@@ -251,4 +318,3 @@ window.addEventListener('resize', () => drawChart(history));
 window.addEventListener('themechange', () => drawChart(history));
 drawChart(history);
 checkSampleFreshness();
-poll();

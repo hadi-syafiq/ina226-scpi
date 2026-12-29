@@ -76,11 +76,15 @@ class CurrentSettingsTests(unittest.TestCase):
                 sensor_module = importlib.import_module("ina226")
                 try:
                     sensor = sensor_module.INA226(settings)
+                    self.assertEqual(sensor.sample_period_us, 4232)
+                    sensor.sample()
                     self.assertAlmostEqual(sensor.measurements()[1], 1000.0)
                     settings.set_shunt(0.0372)
                     self.assertAlmostEqual(sensor.measurements()[1], 500.0)
                     settings.set_reference(500.0, 550.0)
                     self.assertAlmostEqual(sensor.measurements()[1], 550.0)
+                    sensor.set_average(16)
+                    self.assertEqual(sensor.sample_period_us, 67712)
                 finally:
                     sys.modules.pop("ina226", None)
 
