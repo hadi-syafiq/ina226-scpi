@@ -101,6 +101,7 @@ class BLEStreamTests(unittest.TestCase):
                 server = module.BLESCPI(fake_ble, Scpi())
                 server.tick()
                 server._irq(1, (7,))
+                server._irq(21, (7, 13, 0))
                 server._irq(21, (7, 13, 1, 0))
                 server._irq(3, (7, 12))
                 server.tick()

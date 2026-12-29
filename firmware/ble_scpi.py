@@ -8,7 +8,7 @@ DEVICE_NAME = "INA226-SCPI"
 _NUS_UUID = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
 _RX_UUID = bluetooth.UUID("6E400002-B5A3-F393-E0A9-E50E24DCCA9E")
 _TX_UUID = bluetooth.UUID("6E400003-B5A3-F393-E0A9-E50E24DCCA9E")
-_SAMPLE_UUID = bluetooth.UUID("6E400004-B5A3-F393-E0A9-E50E24DCCA9E")
+_SAMPLE_UUID = bluetooth.UUID("6E400004-B5A3-F393-E0A9-E50E")
 _CCCD_UUID = bluetooth.UUID(0x2902)
 _NUS_SERVICE = (
     _NUS_UUID,
@@ -83,7 +83,11 @@ class BLESCPI:
             self._samples.clear()
             self._need_adv = True
         elif event == 21:
-            _, value_handle, notify, _ = data
+            if len(data) < 3:
+                print("Unexpected BLE subscription event:", data)
+                return
+            value_handle = data[1]
+            notify = data[2]
             if value_handle == self._sample_handle:
                 self._sample_subscribed = bool(notify)
                 if not self._sample_subscribed:
