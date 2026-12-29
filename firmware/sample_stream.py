@@ -1,7 +1,8 @@
 import struct
 
 
-_SAMPLE = struct.Struct("<Hff")
+_SAMPLE_FORMAT = "<Hff"
+_SAMPLE_SIZE = struct.calcsize(_SAMPLE_FORMAT)
 _SEQUENCE_MASK = 0x7FFF
 _FLAG_OVERFLOW = 0x8000
 
@@ -39,7 +40,7 @@ class SampleBatchBuffer:
     def packet(self, max_payload=20):
         if self._pending is not None:
             return self._pending[0]
-        max_count = max_payload // _SAMPLE.size
+        max_count = max_payload // _SAMPLE_SIZE
         if not self._samples or max_count < 1:
             return None
 
@@ -51,7 +52,7 @@ class SampleBatchBuffer:
         for index, (sequence, voltage, current) in enumerate(samples):
             if index == 0 and overflow:
                 sequence |= _FLAG_OVERFLOW
-            payload.extend(_SAMPLE.pack(sequence, voltage, current))
+            payload.extend(struct.pack(_SAMPLE_FORMAT, sequence, voltage, current))
         self._pending = (bytes(payload), count, self._overflow_generation if overflow else None)
         return self._pending[0]
 
@@ -65,12 +66,14 @@ class SampleBatchBuffer:
 
 
 def decode_sample_packet(packet):
-    if not packet or len(packet) % _SAMPLE.size:
+    if not packet or len(packet) % _SAMPLE_SIZE:
         raise ValueError("Sample packet has an invalid length")
     samples = []
     flags = 0
-    for offset in range(0, len(packet), _SAMPLE.size):
-        sequence, voltage, current = _SAMPLE.unpack_from(packet, offset)
+    for offset in range(0, len(packet), _SAMPLE_SIZE):
+        sequence, voltage, current = struct.unpack(
+            _SAMPLE_FORMAT, packet[offset:offset + _SAMPLE_SIZE]
+        )
         if offset == 0 and sequence & _FLAG_OVERFLOW:
             flags |= 1
         samples.append((sequence & _SEQUENCE_MASK, voltage, current))
