@@ -82,19 +82,14 @@ class BLESCPI:
             self._scpi.streaming = False
             self._samples.clear()
             self._need_adv = True
-        elif event == 21:
-            if len(data) < 3:
-                print("Unexpected BLE subscription event:", data)
-                return
-            value_handle = data[1]
-            notify = data[2]
-            if value_handle == self._sample_handle:
-                self._sample_subscribed = bool(notify)
-                if not self._sample_subscribed:
-                    self._samples.clear()
         elif event == 3:
             _, value_handle = data
-            if value_handle == self._rx_handle:
+            if value_handle == self._sample_cccd_handle:
+                cccd = self._ble.gatts_read(value_handle)
+                self._sample_subscribed = bool(cccd and cccd[0] & 1)
+                if not self._sample_subscribed:
+                    self._samples.clear()
+            elif value_handle == self._rx_handle:
                 chunk = self._ble.gatts_read(self._rx_handle).decode("utf-8", "ignore")
                 self._rx_buf += chunk
                 while "\n" in self._rx_buf:

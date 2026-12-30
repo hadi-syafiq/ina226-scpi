@@ -58,6 +58,8 @@ class FakeBLE:
         pass
 
     def gatts_read(self, handle):
+        if handle == 14:
+            return self.writes[handle]
         return b"STREAM:START\n"
 
     def gatts_notify(self, connection, handle, value):
@@ -101,8 +103,9 @@ class BLEStreamTests(unittest.TestCase):
                 server = module.BLESCPI(fake_ble, Scpi())
                 server.tick()
                 server._irq(1, (7,))
-                server._irq(21, (7, 13, 0))
-                server._irq(21, (7, 13, 1, 0))
+                server._irq(21, (7, 256))
+                fake_ble.gatts_write(14, b"\x01\x00")
+                server._irq(3, (7, 14))
                 server._irq(3, (7, 12))
                 server.tick()
                 self.assertEqual(fake_ble.writes[10], b"\x01OK\n")
