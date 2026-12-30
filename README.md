@@ -2,10 +2,16 @@
 
 An ESP32-C3 reads voltage and current from an INA226 over I²C and exposes
 measurements over Bluetooth Low Energy (BLE). The included browser page shows
-live readings, a chart, min/max/average statistics, and CSV export.
+live readings, a chart, min/max/average statistics, session logging, and CSV
+export.
 
 This project is a **monitor**, not a power supply controller: it does not set
 or regulate the voltage of a bench supply.
+
+
+## ⚠️ Electrical Safety Warning ⚠️
+Building this INA226 project involves working with live electricity, which can cause electric shock, fire, or hardware damage. This guide is for educational purposes only. Build and use at your own risk—I am not responsible for any injuries or damages. Always disconnect power before wiring and never exceed the INA226's 36V limit.
+
 
 ## Hardware
 
@@ -29,23 +35,48 @@ their datasheets.
 ## Install and run
 
 1. Install a MicroPython firmware build for your ESP32-C3 that includes BLE.
-2. Connect the board over USB and copy all firmware modules to its root:
+2. Connect the board over USB. In PowerShell, open the repository folder and
+   install `mpremote`:
 
-   ```sh
-   mpremote cp firmware/main.py :main.py
-   mpremote cp firmware/ina226.py :ina226.py
-   mpremote cp firmware/calibration.py :calibration.py
-   mpremote cp firmware/current_settings.py :current_settings.py
-   mpremote cp firmware/scpi.py :scpi.py
-   mpremote cp firmware/sample_stream.py :sample_stream.py
-   mpremote cp firmware/ble_scpi.py :ble_scpi.py
+   ```powershell
+   py -m pip install --upgrade mpremote
    ```
-3. Reset the board. It scans for an INA226 at `0x40` and advertises as
-   `INA226-SCPI`.
-4. Run `python3 -m http.server 8000` from the repository root, then open
-   `http://localhost:8000/web/` in Chrome or Edge. Web Bluetooth requires a
-   secure context, so opening the HTML directly as a file will not work.
-5. On the **Monitor** page, press **Connect device** and choose `INA226-SCPI`.
+
+3. Copy every firmware module to the board root:
+
+   ```powershell
+   py -m mpremote cp firmware/main.py :main.py
+   py -m mpremote cp firmware/ina226.py :ina226.py
+   py -m mpremote cp firmware/calibration.py :calibration.py
+   py -m mpremote cp firmware/current_settings.py :current_settings.py
+   py -m mpremote cp firmware/scpi.py :scpi.py
+   py -m mpremote cp firmware/sample_stream.py :sample_stream.py
+   py -m mpremote cp firmware/ble_scpi.py :ble_scpi.py
+   ```
+
+4. Restart MicroPython on the board with:
+
+   ```powershell
+   py -m mpremote reset
+   ```
+
+   The board should scan for an INA226 at `0x40` and advertise as
+   `INA226-SCPI`. If no INA226 is detected, the firmware will stop with a
+   connection-check message. Verify the board root also contains every module
+   in the upload list above.
+
+5. Serve the dashboard in PowerShell from the repository root:
+
+   ```powershell
+   py -m http.server 8000
+   ```
+
+   Open `http://localhost:8000/web/` in Chrome or Edge. Web Bluetooth requires
+   HTTPS or localhost, so opening `web/index.html` directly is not supported.
+   The repository also includes a GitHub Pages workflow that deploys the
+   `web/` folder.
+
+6. On the **Monitor** page, press **Connect device** and choose `INA226-SCPI`.
    Use **Settings & calibration** to configure the shunt and voltage points;
    both views share the same page, so the BLE connection and sample stream
    continue while switching views.
@@ -62,17 +93,34 @@ their datasheets.
 - `web/index.html` contains the monitoring dashboard and settings view;
   `web/settings.html` redirects to the settings view. Shared styles and browser
   code are separated under `web/css/` and `web/js/`.
-- `web/js/app.js` manages the shared views and monitoring; `ble.js`, `current.js`,
-  `calibration.js`, `chart.js`, and `theme.js` handle BLE, device settings,
-  calibration, charting, and the shared color theme.
+- `web/js/app.js` manages the shared views, monitoring, and session logs;
+  `ble.js`, `sample_stream.js`, `current.js`, `calibration.js`, `chart.js`,
+  `settings.js`, and `theme.js` handle BLE, streamed samples, device settings,
+  calibration, charting, view setup, and the shared color theme.
 
 The dashboard starts in 16× hardware averaging mode and receives sequenced
 sample batches through BLE notifications. Sampling continues independently of
-chart redraws; the chart keeps the latest 120 samples, while statistics and CSV
-include all received samples since reset. If BLE or firmware buffering drops
-samples, the dashboard marks the chart, statistics, and CSV data incomplete.
+chart redraws; the chart retains samples received during the selected time
+window (up to 60 seconds), while statistics include all received samples since
+reset. If BLE or firmware buffering drops samples, the dashboard marks the
+chart, statistics, and CSV data incomplete.
 The current INA226 conversion setting takes about 2.116 ms per channel, or
 67.712 ms per bus-and-shunt result at 16×, before software and BLE overhead.
+
+## Session logging
+
+Open **Session logging** while the device is connected and streaming. Start a
+log with an interval of every sample or 100 ms, 500 ms, 1 s, 5 s, or 10 s.
+Use manual duration or a limit of 10 s, 1 min, 5 min, 30 min, 1 hr, or a
+custom positive duration. The dashboard stores up to 100,000 rows in memory,
+keeps the latest 500 rows visible in the table, and can export the complete
+recorded set as `ina226_log.csv`. Pausing monitoring or losing the BLE
+connection prevents a log from starting, and an active log will receive no
+new rows until streaming resumes.
+
+CSV rows include timestamp, voltage, current, power, display values, sample
+sequence, and data quality. Rows are marked `incomplete` if the browser detects
+a missing sample or overflow.
 
 ## SCPI commands
 
@@ -98,6 +146,10 @@ Commands are newline-terminated and sent over the BLE UART-style service.
 | `CAL:ADD measured_V,reference_V` | Save a calibration point |
 | `CAL:CLEAR` | Clear calibration and use raw voltage |
 
+The device returns `ERR:INVALID_*`, `ERR:CAL_FULL`, or `ERR:CAL_STORAGE`
+responses for invalid commands or values; the dashboard reports these as
+connection/query errors.
+
 ## Calibration
 
 Set the input to a stable voltage and connect a trusted reference meter. In the
@@ -108,7 +160,9 @@ piecewise-linear interpolation, extrapolating the nearest segment outside the
 calibrated range. With one point, it applies an offset. With no points, it
 reports raw INA226 voltage. Use **Clear calibration** to remove all saved
 points and return to raw readings. Calibration is stored in `calibration.json`
-on the ESP32-C3 filesystem and survives resets.
+on the ESP32-C3 filesystem and survives resets. Each measured and reference
+value must be between 0 and 36 V, points must be at least 0.0001 V apart, and
+the calibration holds at most 10 points.
 
 Current is computed from the configured shunt resistance. In the dashboard,
 set the value to match the shunt physically connected to the INA226. To fine
@@ -118,7 +172,9 @@ the device's current reading at that time; **Reset fine-tuning** restores the
 shunt-based result. Shunt and fine-tuning settings are stored in
 `current_settings.json` on the ESP32-C3 filesystem and survive resets. Voltage
 readings use the existing voltage calibration, and power uses both calibrated
-voltage and corrected current.
+voltage and corrected current. Shunt resistance must be from `0.000001` to
+`100 Ω`; fine-tuning gain is limited to `0.1` to `10`, and measured/reference
+currents must be nonzero and have the same sign.
 
 ## License
 
