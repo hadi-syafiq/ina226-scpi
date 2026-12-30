@@ -370,17 +370,16 @@ function appendLoggingTableRow(row) {
     cell.textContent = value;
     tableRow.append(cell);
   }
-  loggingTableBody.append(tableRow);
+  loggingTableBody.prepend(tableRow);
   while (loggingTableBody.rows.length > LOG_TABLE_ROW_LIMIT) {
-    loggingTableBody.deleteRow(0);
+    loggingTableBody.deleteRow(loggingTableBody.rows.length - 1);
   }
 }
 
 function updateVisibleLogQuality() {
-  const firstLogIndex = Math.max(1, logRows.length - LOG_TABLE_ROW_LIMIT);
   Array.from(loggingTableBody.rows).forEach((row, index) => {
     if (!row.classList.contains('logging-empty')) {
-      row.cells[4].textContent = logRows[firstLogIndex + index][8];
+      row.cells[4].textContent = logRows[logRows.length - 1 - index][8];
     }
   });
 }
