@@ -9,7 +9,7 @@ const BLE_CHUNK_SIZE = 20;
 const BLE_RESPONSE_TIMEOUT_MS = 1500;
 
 export class BLEClient {
-  constructor(onStatus, onConnectionChange, onConnectionState) {
+  constructor(onStatus, onConnectionChange, onConnectionState, onSampleHandler) {
     this._onStatus = onStatus;
     this._onConnectionChange = onConnectionChange;
     this._onConnectionState = onConnectionState;
@@ -17,7 +17,7 @@ export class BLEClient {
     this._rx = null;
     this._tx = null;
     this._sample = null;
-    this._sampleHandler = () => {};
+    this._sampleHandler = onSampleHandler ?? (() => {});
     this._lastSampleSequence = null;
     this._queue = Promise.resolve();
     this.connected = false;
