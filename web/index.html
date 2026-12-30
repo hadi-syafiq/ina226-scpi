@@ -121,9 +121,13 @@
           <label class="avg-select">Hardware averaging
             <select id="avg-sel">
               <option value="1">1× · Fast</option>
-              <option value="16">16×</option>
+              <option value="4">4×</option>
+              <option value="16" selected>16×</option>
               <option value="64">64×</option>
-              <option value="256">256× · Smooth</option>
+              <option value="128">128×</option>
+              <option value="256">256×</option>
+              <option value="512">512×</option>
+              <option value="1024">1024× · Smooth</option>
             </select>
           </label>
         </div>
@@ -149,7 +153,7 @@
         <p class="section-copy">Set the resistance of the shunt connected to the INA226. For a fine adjustment, hold a steady load, enter the trusted meter's current, then calibrate while that reading is stable.</p>
         <div class="settings-form">
           <label class="field">Shunt resistance <span>(Ω)</span>
-            <input id="current-shunt" type="number" min="0.000001" max="100" step="any" value="0.0186">
+            <input id="current-shunt" type="number" min="0.000001" max="100" step="any" value="0.1">
           </label>
           <button class="button button-primary" id="current-shunt-save" type="button">Save shunt</button>
           <label class="field">Reference current <span>(mA)</span>

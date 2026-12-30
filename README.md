@@ -16,11 +16,11 @@ The firmware currently uses these defaults:
 | INA226 SDA | GPIO 4 |
 | INA226 SCL | GPIO 3 |
 | I²C address | `0x40` |
-| Shunt resistance | `0.0186 Ω` |
+| Shunt resistance | `0.1 Ω` |
 
 Connect the INA226 according to its board documentation, including its power
 and ground connections. The dashboard lets you configure the resistance of the
-shunt actually connected to the INA226; its initial value is `0.0186 Ω`.
+shunt actually connected to the INA226; its initial value is `0.1 Ω`.
 
 Check the voltage and current limits of both your INA226 breakout board and
 the circuit under test before connecting them. Do not exceed the limits in
@@ -65,13 +65,13 @@ their datasheets.
   `calibration.js`, `chart.js`, and `theme.js` handle BLE, device settings,
   calibration, charting, and the shared color theme.
 
-The dashboard starts in 1× hardware averaging mode and receives sequenced
+The dashboard starts in 16× hardware averaging mode and receives sequenced
 sample batches through BLE notifications. Sampling continues independently of
 chart redraws; the chart keeps the latest 120 samples, while statistics and CSV
 include all received samples since reset. If BLE or firmware buffering drops
 samples, the dashboard marks the chart, statistics, and CSV data incomplete.
 The current INA226 conversion setting takes about 2.116 ms per channel, or
-4.232 ms per bus-and-shunt result at 1×, before software and BLE overhead.
+67.712 ms per bus-and-shunt result at 16×, before software and BLE overhead.
 
 ## SCPI commands
 
