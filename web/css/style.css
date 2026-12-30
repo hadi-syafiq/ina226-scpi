@@ -1,13 +1,13 @@
 :root {
   color-scheme: light;
-  --page: #f4f7fb;
+  --page: #e8e8e8;
   --surface: #ffffff;
-  --surface-muted: #f7f9fc;
+  --surface-muted: #fafafa;
   --text: #172033;
   --muted: #68758a;
   --border: #dfe6ef;
-  --accent: #2563eb;
-  --accent-soft: #eaf1ff;
+  --accent: #60615c;
+  --accent-soft: #f0f0e6;
   --danger: #c2413b;
   --chart-grid: rgba(61, 91, 130, 0.14);
   --chart-axis: #68758a;
@@ -19,9 +19,9 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --page: #0b1220;
-  --surface: #111b2b;
-  --surface-muted: #162235;
+  --page: #050810;
+  --surface: #0a1019;
+  --surface-muted: #1a1f29;
   --text: #e6edf7;
   --muted: #93a3b8;
   --border: #26364c;
