@@ -47,7 +47,8 @@ their datasheets.
    secure context, so opening the HTML directly as a file will not work.
 5. On the **Monitor** page, press **Connect device** and choose `INA226-SCPI`.
    Use **Settings & calibration** to configure the shunt and voltage points;
-   both views share the same page so changing views keeps the BLE connection.
+   both views share the same page, so the BLE connection and sample stream
+   continue while switching views.
    The theme button switches between light and dark modes and remembers your
    choice in the browser.
    The dashboard loads IBM Plex Sans from Google Fonts for measurement

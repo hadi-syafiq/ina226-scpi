@@ -238,7 +238,7 @@ function handleSampleBatch(samples, info) {
 }
 
 async function startSampleStream() {
-  if (!client.connected || paused || streamActive || !document.getElementById('settings-view').hidden) return;
+  if (!client.connected || paused || streamActive) return;
   streamActive = true;
   lastSuccessfulSampleAt = 0;
   updateLoggingUI();
@@ -300,10 +300,7 @@ function setView(view) {
   });
   if (!showSettings) drawChart(history, chartWindowSeconds);
   if (showSettings && client.connected) {
-    stopSampleStream();
     refreshSettings().catch(error => setConnectionStatus(error.message));
-  } else if (!showSettings && client.connected) {
-    startSampleStream();
   }
 }
 
