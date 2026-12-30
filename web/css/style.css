@@ -12,8 +12,8 @@
   --chart-grid: rgba(61, 91, 130, 0.14);
   --chart-axis: #68758a;
   --chart-border: #dfe6ef;
-  --chart-voltage: #2870e8;
-  --chart-current: #d96d22;
+  --chart-voltage: #2b7826;
+  --chart-current: #934d1a;
   --shadow: 0 8px 24px rgba(27, 45, 76, 0.05);
 }
 
@@ -25,14 +25,14 @@
   --text: #e6edf7;
   --muted: #93a3b8;
   --border: #26364c;
-  --accent: #76a9ff;
-  --accent-soft: #182e50;
+  --accent: #afb9ca;
+  --accent-soft: #223044;
   --danger: #ff8179;
   --chart-grid: rgba(148, 163, 184, 0.15);
   --chart-axis: #93a3b8;
   --chart-border: #35445a;
-  --chart-voltage: #76a9ff;
-  --chart-current: #ffad70;
+  --chart-voltage: #a9c8fe;
+  --chart-current: #ffd7b8;
   --shadow: 0 8px 26px rgba(0, 0, 0, 0.12);
 }
 
