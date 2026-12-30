@@ -1,5 +1,5 @@
 import { BLEClient } from './ble.js';
-import { drawChart } from './chart.js';
+import { drawChart, trimHistoryToWindow } from './chart.js';
 import { setupCalibration } from './calibration.js';
 import { setupCurrentSettings } from './current.js';
 
@@ -13,6 +13,9 @@ let streamActive = false;
 let dataIncomplete = false;
 let missingSamples = 0;
 let samplePeriodMs = 2 * 2.116;
+const chartWindowSelect = document.getElementById('chart-window-select');
+let chartWindowSeconds = Number(chartWindowSelect.value);
+let lastHistoryTrimAt = 0;
 let chartDrawScheduled = false;
 let latestSampleDisplay = null;
 let stats = {
@@ -30,6 +33,7 @@ function resetStats() {
     n: 0
   };
   history = [];
+  lastHistoryTrimAt = 0;
   logRows = [["Timestamp","Voltage_V","Current_mA","Power_mW","V_display","I_display","P_display","Sample_Sequence","Data_Quality"]];
   dataIncomplete = false;
   missingSamples = 0;
@@ -39,6 +43,8 @@ function resetStats() {
 }
 
 const STALE_SAMPLE_AFTER_MS = 2500;
+const CHART_HISTORY_RETENTION_MS = 60_000;
+const CHART_HISTORY_TRIM_INTERVAL_MS = 1000;
 
 function setConnectionStatus(message, connected = false) {
   const status = document.getElementById('status');
@@ -125,9 +131,18 @@ function scheduleChartDraw() {
   requestAnimationFrame(() => {
     chartDrawScheduled = false;
     renderMetrics();
-    drawChart(history);
+    drawChart(history, chartWindowSeconds);
     updateSessionStatus();
   });
+}
+
+function trimChartHistory() {
+  if (!history.length) return;
+  const latestTime = history[history.length - 1].t;
+  if (latestTime - lastHistoryTrimAt < CHART_HISTORY_TRIM_INTERVAL_MS) return;
+  lastHistoryTrimAt = latestTime;
+
+  history = trimHistoryToWindow(history, CHART_HISTORY_RETENTION_MS);
 }
 
 function renderMetrics() {
@@ -166,7 +181,6 @@ function recordSample(sample, gapBefore, receivedAt, lastSequence) {
   latestSampleDisplay = { v: vDisplay, i: iDisplay, p: pDisplay };
 
   history.push({ t, v, i, p, gapBefore });
-  if (history.length > 120) history.shift();
   logRows.push([
     new Date(t).toISOString(),
     v.toFixed(6), i.toFixed(6), p.toFixed(6),
@@ -186,6 +200,7 @@ function handleSampleBatch(samples, info) {
   for (const sample of samples) {
     recordSample(sample, sample.gapBefore, receivedAt, lastSequence);
   }
+  trimChartHistory();
   lastSuccessfulSampleAt = receivedAt;
   scheduleChartDraw();
 }
@@ -248,7 +263,7 @@ function setView(view) {
     if (active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  if (!showSettings) drawChart(history);
+  if (!showSettings) drawChart(history, chartWindowSeconds);
   if (showSettings && client.connected) {
     stopSampleStream();
     refreshSettings().catch(error => setConnectionStatus(error.message));
@@ -314,7 +329,11 @@ document.getElementById('btn-pause').addEventListener('click', () => {
 document.getElementById('btn-reset').addEventListener('click', resetStats);
 document.getElementById('btn-export').addEventListener('click', downloadCSV);
 document.getElementById('avg-sel').addEventListener('change', event => setAvg(event.target.value));
-window.addEventListener('resize', () => drawChart(history));
-window.addEventListener('themechange', () => drawChart(history));
-drawChart(history);
+chartWindowSelect.addEventListener('change', () => {
+  chartWindowSeconds = Number(chartWindowSelect.value);
+  drawChart(history, chartWindowSeconds);
+});
+window.addEventListener('resize', () => drawChart(history, chartWindowSeconds));
+window.addEventListener('themechange', () => drawChart(history, chartWindowSeconds));
+drawChart(history, chartWindowSeconds);
 checkSampleFreshness();

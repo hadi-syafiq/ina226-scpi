@@ -86,7 +86,15 @@
       <section class="panel chart-panel" aria-labelledby="chart-title">
         <div class="panel-heading">
           <div><p class="eyebrow">HISTORY</p><h2 id="chart-title">Voltage &amp; current</h2></div>
-          <span class="chart-window">Last 120 readings</span>
+          <label class="chart-window" for="chart-window-select">
+            Time range
+            <select id="chart-window-select">
+              <option value="5">5 seconds</option>
+              <option value="15" selected>15 seconds</option>
+              <option value="30">30 seconds</option>
+              <option value="60">60 seconds</option>
+            </select>
+          </label>
         </div>
         <div class="legend">
           <span><span class="dot voltage-dot"></span><span id="v-legend">Voltage</span></span>

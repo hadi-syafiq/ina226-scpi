@@ -24,9 +24,9 @@ function yPixel(val, lo, hi, topPx, botPx) {
   return botPx - ((val - lo) / span) * (botPx - topPx);
 }
 
-function xPixel(idx, n, leftPx, rightPx) {
-  if (n <= 1) return leftPx;
-  return leftPx + (idx / (n - 1)) * (rightPx - leftPx);
+function xPixel(t, startTime, endTime, leftPx, rightPx) {
+  if (endTime <= startTime) return leftPx;
+  return leftPx + ((t - startTime) / (endTime - startTime)) * (rightPx - leftPx);
 }
 
 function seriesRange(vals) {
@@ -116,13 +116,13 @@ function drawXAxis(ctx, ts, plotL, plotR, topPx, botPx, axisColor, borderColor) 
   ctx.fillText('time (s, relative)', plotR, botPx + 18);
 }
 
-function drawSeriesLine(ctx, records, key, lo, hi, plotL, plotR, topPx, botPx, color) {
+function drawSeriesLine(ctx, records, key, lo, hi, startTime, endTime, plotL, plotR, topPx, botPx, color) {
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
   ctx.beginPath();
   const n = records.length;
   for (let i = 0; i < n; i++) {
-    const x = xPixel(i, n, plotL, plotR);
+    const x = xPixel(records[i].t, startTime, endTime, plotL, plotR);
     const y = yPixel(records[i][key], lo, hi, topPx, botPx);
     if (i === 0 || records[i].gapBefore) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
@@ -130,7 +130,32 @@ function drawSeriesLine(ctx, records, key, lo, hi, plotL, plotR, topPx, botPx, c
   ctx.stroke();
 }
 
-export function drawChart(history) {
+function firstIndexAtOrAfter(history, cutoff) {
+  let low = 0;
+  let high = history.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (history[middle].t < cutoff) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+export function selectVisibleHistory(history, windowSeconds) {
+  if (history.length < 2) return history;
+  const cutoff = history[history.length - 1].t - windowSeconds * 1000;
+  const firstVisible = firstIndexAtOrAfter(history, cutoff);
+  return firstVisible ? history.slice(firstVisible) : history;
+}
+
+export function trimHistoryToWindow(history, windowMs) {
+  if (history.length < 2) return history;
+  const cutoff = history[history.length - 1].t - windowMs;
+  const low = firstIndexAtOrAfter(history, cutoff);
+  return low ? history.slice(low) : history;
+}
+
+export function drawChart(history, windowSeconds = 15) {
   const canvas = document.getElementById('chart');
   const bounds = canvas.getBoundingClientRect();
   const pixelRatio = window.devicePixelRatio || 1;
@@ -157,7 +182,8 @@ export function drawChart(history) {
   const topPx = PAD_TOP;
   const botPx = H - PAD_BOTTOM;
 
-  if (history.length < 2) {
+  const visibleHistory = selectVisibleHistory(history, windowSeconds);
+  if (visibleHistory.length < 2) {
     ctx.fillStyle = axisColor;
     ctx.font = '13px Consolas, monospace';
     ctx.textAlign = 'center';
@@ -166,9 +192,9 @@ export function drawChart(history) {
     return;
   }
 
-  const ts    = history.map(d => d.t);
-  const vVals = history.map(d => d.v);
-  const iVals = history.map(d => d.i);
+  const ts    = visibleHistory.map(d => d.t);
+  const vVals = visibleHistory.map(d => d.v);
+  const iVals = visibleHistory.map(d => d.i);
   const vRange = seriesRange(vVals);
   const iRange = seriesRange(iVals);
 
@@ -178,14 +204,14 @@ export function drawChart(history) {
   if (CHART_SCALE_MODE === "split") {
     drawYAxisLeft (ctx, vRange.lo, vRange.hi, plotL, plotR, topPx, botPx, voltageColor, 'Voltage (V)', gridColor);
     drawYAxisRight(ctx, iRange.lo, iRange.hi, plotL, plotR, topPx, botPx, currentColor, 'Current (mA)', gridColor);
-    drawSeriesLine(ctx, history, 'v', vRange.lo, vRange.hi, plotL, plotR, topPx, botPx, voltageColor);
-    drawSeriesLine(ctx, history, 'i', iRange.lo, iRange.hi, plotL, plotR, topPx, botPx, currentColor);
+    drawSeriesLine(ctx, visibleHistory, 'v', vRange.lo, vRange.hi, ts[0], ts[ts.length - 1], plotL, plotR, topPx, botPx, voltageColor);
+    drawSeriesLine(ctx, visibleHistory, 'i', iRange.lo, iRange.hi, ts[0], ts[ts.length - 1], plotL, plotR, topPx, botPx, currentColor);
   } else {
     const lo = Math.min(vRange.lo, iRange.lo);
     const hi = Math.max(vRange.hi, iRange.hi);
     drawYAxisLeft(ctx, lo, hi, plotL, plotR, topPx, botPx, axisColor, 'V (V) / I (mA)', gridColor);
-    drawSeriesLine(ctx, history, 'v', lo, hi, plotL, plotR, topPx, botPx, voltageColor);
-    drawSeriesLine(ctx, history, 'i', lo, hi, plotL, plotR, topPx, botPx, currentColor);
+    drawSeriesLine(ctx, visibleHistory, 'v', lo, hi, ts[0], ts[ts.length - 1], plotL, plotR, topPx, botPx, voltageColor);
+    drawSeriesLine(ctx, visibleHistory, 'i', lo, hi, ts[0], ts[ts.length - 1], plotL, plotR, topPx, botPx, currentColor);
   }
 
   const zLo = CHART_SCALE_MODE === "split" ? vRange.lo : Math.min(vRange.lo, iRange.lo);
