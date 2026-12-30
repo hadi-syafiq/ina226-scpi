@@ -371,8 +371,8 @@ select, input {
   .brand { flex: 1; }
   .header-actions { margin-left: 0; }
   .badge { max-width: 130px; padding: 6px 8px; font-size: 12px; }
-  .site-nav { order: 3; width: 100%; height: 43px; margin-top: 10px; gap: 24px; }
-  .nav-link { font-size: 13px; }
+  .site-nav { order: 3; width: 100%; height: 43px; margin-top: 10px; gap: 10px; }
+  .nav-link { font-size: 12px; }
   .page-shell { width: calc(100% - 32px); }
   .page-intro { align-items: stretch; flex-direction: column; gap: 17px; padding: 27px 0 19px; }
   .connect-button { width: 100%; }
