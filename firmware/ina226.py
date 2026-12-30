@@ -4,7 +4,7 @@ from machine import Pin, I2C
 SDA_PIN = 4
 SCL_PIN = 3
 INA226_ADDR = 0x40
-SHUNT_OHMS = 0.0186
+SHUNT_OHMS = 0.1
 
 
 class INA226:
@@ -18,7 +18,7 @@ class INA226:
         self._bus_raw = 0
         self._shunt_raw = 0
         self._read_buf = bytearray(2)
-        self.set_average(1)
+        self.set_average(16)
 
     def read_reg(self, reg, signed=False):
         self._i2c.readfrom_mem_into(INA226_ADDR, reg, self._read_buf)

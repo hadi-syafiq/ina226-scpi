@@ -18,7 +18,7 @@ class CurrentSettingsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / "current_settings.json"
             settings = CurrentSettings(str(path))
-            self.assertEqual(settings.shunt_ohms, 0.0186)
+            self.assertEqual(settings.shunt_ohms, 0.1)
             self.assertEqual(settings.gain, 1.0)
 
             settings.set_shunt(0.0372)
@@ -47,7 +47,7 @@ class CurrentSettingsTests(unittest.TestCase):
                 with self.subTest(measured=measured, reference=reference):
                     with self.assertRaises(ValueError):
                         settings.set_reference(measured, reference)
-            self.assertEqual(settings.shunt_ohms, 0.0186)
+            self.assertEqual(settings.shunt_ohms, 0.1)
             self.assertEqual(settings.gain, 1.0)
 
     def test_ina226_uses_configured_shunt_and_gain(self):
@@ -79,7 +79,7 @@ class CurrentSettingsTests(unittest.TestCase):
                 sensor_module = importlib.import_module("ina226")
                 try:
                     sensor = sensor_module.INA226(settings)
-                    self.assertEqual(sensor.sample_period_us, 4232)
+                    self.assertEqual(sensor.sample_period_us, 67712)
                     sensor.sample()
                     self.assertAlmostEqual(sensor.measurements()[1], 1000.0)
                     self.assertEqual(sensor.read_reg(0x01, signed=True), 7440)
@@ -117,7 +117,7 @@ class CurrentScpiTests(unittest.TestCase):
                     self.average = samples
 
             scpi = SCPI(Sensor(), voltage_calibration, settings)
-            self.assertEqual(scpi.handle("CONF:SHUNT?"), "0.018600000")
+            self.assertEqual(scpi.handle("CONF:SHUNT?"), "0.100000000")
             self.assertEqual(scpi.handle("CONF:SHUNT 0.0372"), "OK")
             self.assertEqual(scpi.handle("CAL:CURR 550"), "OK")
             self.assertAlmostEqual(float(scpi.handle("CAL:CURR?")), 1.1)
