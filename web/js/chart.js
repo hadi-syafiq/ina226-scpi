@@ -116,15 +116,15 @@ function drawXAxis(ctx, ts, plotL, plotR, topPx, botPx, axisColor, borderColor) 
   ctx.fillText('time (s, relative)', plotR, botPx + 18);
 }
 
-function drawSeriesLine(ctx, vals, lo, hi, plotL, plotR, topPx, botPx, color) {
+function drawSeriesLine(ctx, records, key, lo, hi, plotL, plotR, topPx, botPx, color) {
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  const n = vals.length;
+  const n = records.length;
   for (let i = 0; i < n; i++) {
     const x = xPixel(i, n, plotL, plotR);
-    const y = yPixel(vals[i], lo, hi, topPx, botPx);
-    if (i === 0) ctx.moveTo(x, y);
+    const y = yPixel(records[i][key], lo, hi, topPx, botPx);
+    if (i === 0 || records[i].gapBefore) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
   ctx.stroke();
@@ -178,14 +178,14 @@ export function drawChart(history) {
   if (CHART_SCALE_MODE === "split") {
     drawYAxisLeft (ctx, vRange.lo, vRange.hi, plotL, plotR, topPx, botPx, voltageColor, 'Voltage (V)', gridColor);
     drawYAxisRight(ctx, iRange.lo, iRange.hi, plotL, plotR, topPx, botPx, currentColor, 'Current (mA)', gridColor);
-    drawSeriesLine(ctx, vVals, vRange.lo, vRange.hi, plotL, plotR, topPx, botPx, voltageColor);
-    drawSeriesLine(ctx, iVals, iRange.lo, iRange.hi, plotL, plotR, topPx, botPx, currentColor);
+    drawSeriesLine(ctx, history, 'v', vRange.lo, vRange.hi, plotL, plotR, topPx, botPx, voltageColor);
+    drawSeriesLine(ctx, history, 'i', iRange.lo, iRange.hi, plotL, plotR, topPx, botPx, currentColor);
   } else {
     const lo = Math.min(vRange.lo, iRange.lo);
     const hi = Math.max(vRange.hi, iRange.hi);
     drawYAxisLeft(ctx, lo, hi, plotL, plotR, topPx, botPx, axisColor, 'V (V) / I (mA)', gridColor);
-    drawSeriesLine(ctx, vVals, lo, hi, plotL, plotR, topPx, botPx, voltageColor);
-    drawSeriesLine(ctx, iVals, lo, hi, plotL, plotR, topPx, botPx, currentColor);
+    drawSeriesLine(ctx, history, 'v', lo, hi, plotL, plotR, topPx, botPx, voltageColor);
+    drawSeriesLine(ctx, history, 'i', lo, hi, plotL, plotR, topPx, botPx, currentColor);
   }
 
   const zLo = CHART_SCALE_MODE === "split" ? vRange.lo : Math.min(vRange.lo, iRange.lo);

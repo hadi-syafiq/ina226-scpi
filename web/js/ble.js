@@ -1,20 +1,31 @@
+import { annotateSampleGaps, parseSampleBatch } from './sample_stream.js';
+
 const BLE_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const BLE_RX_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
 const BLE_TX_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const BLE_SAMPLE_UUID = '6e400004-b5a3-f393-e0a9-e50e24dcca9e';
 const BLE_DEVICE_NAME = 'INA226-SCPI';
 const BLE_CHUNK_SIZE = 20;
 const BLE_RESPONSE_TIMEOUT_MS = 1500;
 
 export class BLEClient {
-  constructor(onStatus, onConnectionChange, onConnectionState) {
+  constructor(onStatus, onConnectionChange, onConnectionState, onSampleHandler) {
     this._onStatus = onStatus;
     this._onConnectionChange = onConnectionChange;
     this._onConnectionState = onConnectionState;
     this._device = null;
     this._rx = null;
     this._tx = null;
+    this._sample = null;
+    this._sampleHandler = onSampleHandler ?? (() => {});
+    this._lastSampleSequence = null;
     this._queue = Promise.resolve();
     this.connected = false;
+    this._handleSampleNotification = event => this._onSampleNotification(event);
+  }
+
+  setSampleHandler(handler) {
+    this._sampleHandler = handler;
   }
 
   async connect() {
@@ -36,9 +47,12 @@ export class BLEClient {
       });
       device.addEventListener('gattserverdisconnected', () => {
         this.connected = false;
+        this._sample?.removeEventListener('characteristicvaluechanged', this._handleSampleNotification);
         this._device = null;
         this._rx = null;
         this._tx = null;
+        this._sample = null;
+        this._lastSampleSequence = null;
         this._onConnectionChange(false);
         this._onConnectionState?.('disconnected');
         this._onStatus('Disconnected');
@@ -52,6 +66,12 @@ export class BLEClient {
       this._rx = await service.getCharacteristic(BLE_RX_UUID);
       stage = 'finding the UART TX characteristic';
       this._tx = await service.getCharacteristic(BLE_TX_UUID);
+      stage = 'finding the sample stream characteristic';
+      this._sample = await service.getCharacteristic(BLE_SAMPLE_UUID);
+      stage = 'subscribing to sample notifications';
+      this._sample.addEventListener('characteristicvaluechanged', this._handleSampleNotification);
+      await this._sample.startNotifications();
+      this._lastSampleSequence = null;
       this._device = device;
       this.connected = true;
       this._onConnectionChange(true);
@@ -62,12 +82,47 @@ export class BLEClient {
       this._device = null;
       this._rx = null;
       this._tx = null;
+      this._sample?.removeEventListener('characteristicvaluechanged', this._handleSampleNotification);
+      this._sample = null;
+      this._lastSampleSequence = null;
       if (device?.gatt?.connected) device.gatt.disconnect();
       this._onConnectionState?.('disconnected');
       this._onStatus(`Connect failed while ${stage}: ${error.message}`);
     } finally {
       buttons.forEach(button => { button.disabled = false; });
     }
+  }
+
+  async startSampleStream() {
+    if (!this.connected || !this._sample) throw new Error('BLE sample stream is unavailable');
+    this._lastSampleSequence = null;
+    await this.query('STREAM:START');
+  }
+
+  async stopSampleStream() {
+    if (!this.connected) return;
+    try {
+      await this.query('STREAM:STOP');
+    } finally {
+      this._lastSampleSequence = null;
+    }
+  }
+
+  _onSampleNotification(event) {
+    let batch;
+    try {
+      batch = parseSampleBatch(event.target.value);
+    } catch (error) {
+      this._onStatus(error.message);
+      return;
+    }
+    const gapInfo = annotateSampleGaps(
+      batch.samples,
+      this._lastSampleSequence,
+      batch.overflow
+    );
+    this._lastSampleSequence = gapInfo.lastSequence;
+    this._sampleHandler(gapInfo.samples, gapInfo);
   }
 
   async query(command) {

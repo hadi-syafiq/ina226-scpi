@@ -37,6 +37,7 @@ their datasheets.
    mpremote cp firmware/calibration.py :calibration.py
    mpremote cp firmware/current_settings.py :current_settings.py
    mpremote cp firmware/scpi.py :scpi.py
+   mpremote cp firmware/sample_stream.py :sample_stream.py
    mpremote cp firmware/ble_scpi.py :ble_scpi.py
    ```
 3. Reset the board. It scans for an INA226 at `0x40` and advertises as
@@ -64,11 +65,13 @@ their datasheets.
   `calibration.js`, `chart.js`, and `theme.js` handle BLE, device settings,
   calibration, charting, and the shared color theme.
 
-The page adjusts its polling interval to the hardware averaging setting,
-based on the INA226's 1.1 ms conversion time per channel, with a 50 ms minimum
-interval. It keeps the most recent 120 samples for the chart; the CSV export
-contains all samples collected since the page was loaded or the statistics
-were reset.
+The dashboard starts in 1× hardware averaging mode and receives sequenced
+sample batches through BLE notifications. Sampling continues independently of
+chart redraws; the chart keeps the latest 120 samples, while statistics and CSV
+include all received samples since reset. If BLE or firmware buffering drops
+samples, the dashboard marks the chart, statistics, and CSV data incomplete.
+The current INA226 conversion setting takes about 2.116 ms per channel, or
+4.232 ms per bus-and-shunt result at 1×, before software and BLE overhead.
 
 ## SCPI commands
 
@@ -83,6 +86,8 @@ Commands are newline-terminated and sent over the BLE UART-style service.
 | `MEAS:POW?` or `MEAS:POWER?` | Calibrated power in milliwatts |
 | `MEAS:ALL?` | Comma-separated calibrated voltage (V), current (mA), and power (mW) |
 | `CONF:AVG n` | Set INA226 averaging to a supported sample count: 1, 4, 16, 64, 128, 256, 512, or 1024 |
+| `STREAM:START` | Start forwarding sample batches over the BLE sample notification characteristic |
+| `STREAM:STOP` | Stop forwarding sample batches; background acquisition continues |
 | `CONF:SHUNT?` | Query the configured shunt resistance in ohms |
 | `CONF:SHUNT ohms` | Set the shunt resistance in ohms (0.000001 to 100) |
 | `CAL:CURR?` | Query the current fine-tuning gain |

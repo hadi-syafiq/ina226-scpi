@@ -9,6 +9,12 @@ class SCPI:
         self._sensor = sensor
         self._calibration = calibration
         self._current_settings = current_settings
+        self.streaming = False
+
+    def measurements(self):
+        voltage, current, _ = self._sensor.measurements()
+        voltage = self._calibration.correct(voltage)
+        return voltage, current, voltage * current
 
     def handle(self, command):
         command = command.strip()
@@ -25,13 +31,11 @@ class SCPI:
         if upper in ("MEAS:CURR?", "MEAS:CURR:DC?"):
             return "{:.3f}".format(self._sensor.measurements()[1])
         if upper in ("MEAS:POW?", "MEAS:POWER?"):
-            voltage, current, _ = self._sensor.measurements()
-            return "{:.3f}".format(self._calibration.correct(voltage) * current)
+            return "{:.3f}".format(self.measurements()[2])
         if upper == "MEAS:ALL?":
-            voltage, current, _ = self._sensor.measurements()
-            voltage = self._calibration.correct(voltage)
+            voltage, current, power = self.measurements()
             return "{:.4f},{:.3f},{:.3f}".format(
-                voltage, current, voltage * current
+                voltage, current, power
             )
         if upper == "CAL:POINTS?":
             return ";".join(
@@ -105,4 +109,10 @@ class SCPI:
                 return "OK"
             except (ValueError, IndexError):
                 return "ERR:INVALID_AVG"
+        if upper == "STREAM:START":
+            self.streaming = True
+            return "OK"
+        if upper == "STREAM:STOP":
+            self.streaming = False
+            return "OK"
         return "ERR:UNKNOWN_CMD"

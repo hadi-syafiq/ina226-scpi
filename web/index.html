@@ -99,6 +99,7 @@
         <div class="panel-heading controls-heading">
           <div><p class="eyebrow">ACQUISITION</p><h2>Monitoring controls</h2></div>
           <span id="session-status" class="session-status" data-state="inactive" aria-live="polite">Session inactive · Disconnected</span>
+          <span id="sample-warning" class="sample-warning" role="status" hidden></span>
           <a class="text-link" href="#settings" data-view="settings">Configure sensor
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
               <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
@@ -113,13 +114,13 @@
             <select id="avg-sel">
               <option value="1">1× · Fast</option>
               <option value="16">16×</option>
-              <option value="64" selected>64× · Default</option>
+              <option value="64">64×</option>
               <option value="256">256× · Smooth</option>
             </select>
           </label>
         </div>
       </section>
-      <footer class="page-footer">INA226 · Web Bluetooth · GATT read polling</footer>
+      <footer class="page-footer">INA226 · Web Bluetooth · sequenced sample streaming</footer>
     </div>
 
     <div id="settings-view" hidden>

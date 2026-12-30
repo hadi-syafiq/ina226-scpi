@@ -13,7 +13,11 @@ class INA226:
         self._i2c = I2C(0, scl=Pin(SCL_PIN), sda=Pin(SDA_PIN), freq=400000)
         if INA226_ADDR not in self._i2c.scan():
             raise RuntimeError("INA226 not found! Check SDA/SCL wiring.")
-        self.set_average(64)
+        self._average_samples = 1
+        self._sampled = False
+        self._bus_raw = 0
+        self._shunt_raw = 0
+        self.set_average(1)
 
     def read_reg(self, reg, signed=False):
         raw = self._i2c.readfrom_mem(INA226_ADDR, reg, 2)
@@ -22,9 +26,20 @@ class INA226:
             value -= 65536
         return value
 
+    @property
+    def sample_period_us(self):
+        return 2 * 2116 * self._average_samples
+
+    def sample(self):
+        self._bus_raw = self.read_reg(0x02)
+        self._shunt_raw = self.read_reg(0x01, signed=True)
+        self._sampled = True
+
     def measurements(self):
-        bus_v = self.read_reg(0x02) * 0.00125
-        shunt_v = self.read_reg(0x01, signed=True) * 0.0000025
+        if not self._sampled:
+            raise RuntimeError("INA226 has not produced a sample yet")
+        bus_v = self._bus_raw * 0.00125
+        shunt_v = self._shunt_raw * 0.0000025
         shunt_ohms = SHUNT_OHMS
         gain = 1.0
         if self._current_settings is not None:
@@ -41,3 +56,4 @@ class INA226:
         self._i2c.writeto_mem(
             INA226_ADDR, 0x00, bytes([(config >> 8) & 0xFF, config & 0xFF])
         )
+        self._average_samples = samples
