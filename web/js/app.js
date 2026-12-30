@@ -8,13 +8,29 @@ let sessionState = 'active';
 let connectionState = 'disconnected';
 let lastSuccessfulSampleAt = 0;
 let history = [];
-let logRows = [["Timestamp","Voltage_V","Current_mA","Power_mW","V_display","I_display","P_display","Sample_Sequence","Data_Quality"]];
+const LOG_HEADER = ["Timestamp","Voltage_V","Current_mA","Power_mW","V_display","I_display","P_display","Sample_Sequence","Data_Quality"];
+const LOG_ROW_LIMIT = 100_000;
+const LOG_TABLE_ROW_LIMIT = 500;
+let logRows = [LOG_HEADER.slice()];
+let isLogging = false;
+let logState = 'idle';
+let loggingStartedAt = 0;
+let loggingElapsedMs = 0;
+let loggingDurationLimitMs = null;
+let lastLoggedAt = null;
+let loggingTimer = null;
+let loggingCsvBytes = LOG_HEADER.join(',').length + 2;
 let streamActive = false;
 let dataIncomplete = false;
 let missingSamples = 0;
 let samplePeriodMs = 2 * 2.116;
 const chartWindowSelect = document.getElementById('chart-window-select');
 let chartWindowSeconds = Number(chartWindowSelect.value);
+const logIntervalSelect = document.getElementById('log-interval');
+const logDurationSelect = document.getElementById('log-duration');
+const customDurationField = document.getElementById('custom-duration-field');
+const customDurationInput = document.getElementById('log-custom-duration');
+const loggingTableBody = document.getElementById('logging-table-body');
 let lastHistoryTrimAt = 0;
 let chartDrawScheduled = false;
 let latestSampleDisplay = null;
@@ -34,7 +50,6 @@ function resetStats() {
   };
   history = [];
   lastHistoryTrimAt = 0;
-  logRows = [["Timestamp","Voltage_V","Current_mA","Power_mW","V_display","I_display","P_display","Sample_Sequence","Data_Quality"]];
   dataIncomplete = false;
   missingSamples = 0;
   const warning = document.getElementById('sample-warning');
@@ -63,6 +78,7 @@ function setConnectionState(state) {
   else if (state === 'connecting') setConnectionStatus('Connecting…');
   else setConnectionStatus('Disconnected');
   updateSessionStatus();
+  updateLoggingUI();
 }
 
 function updateSessionStatus() {
@@ -116,7 +132,15 @@ async function setAvg(n) {
 function markDataIncomplete(missing, reason) {
   dataIncomplete = true;
   missingSamples += missing;
-  for (const row of logRows.slice(1)) row[8] = 'incomplete';
+  if (isLogging) {
+    for (const row of logRows.slice(1)) {
+      if (row[8] !== 'incomplete') {
+        loggingCsvBytes += 'incomplete'.length - row[8].length;
+        row[8] = 'incomplete';
+      }
+    }
+    updateVisibleLogQuality();
+  }
   const detail = missingSamples
     ? `${missingSamples} sample(s) missing`
     : 'sample gap or overflow detected';
@@ -181,12 +205,12 @@ function recordSample(sample, gapBefore, receivedAt, lastSequence) {
   latestSampleDisplay = { v: vDisplay, i: iDisplay, p: pDisplay };
 
   history.push({ t, v, i, p, gapBefore });
-  logRows.push([
+  return [
     new Date(t).toISOString(),
     v.toFixed(6), i.toFixed(6), p.toFixed(6),
     vDisplay, iDisplay, pDisplay,
     String(sample.sequence), dataIncomplete ? 'incomplete' : 'complete'
-  ]);
+  ];
 }
 
 function handleSampleBatch(samples, info) {
@@ -196,10 +220,18 @@ function handleSampleBatch(samples, info) {
   }
 
   const receivedAt = Date.now();
+  checkLoggingDuration(receivedAt);
   const lastSequence = samples[samples.length - 1].sequence;
+  let logChanged = false;
   for (const sample of samples) {
-    recordSample(sample, sample.gapBefore, receivedAt, lastSequence);
+    const row = recordSample(sample, sample.gapBefore, receivedAt, lastSequence);
+    if (isLogging && shouldLogSample(row)) {
+      logRows.push(row);
+      renderLogRow(row);
+      logChanged = true;
+    }
   }
+  if (logChanged) updateLoggingUI();
   trimChartHistory();
   lastSuccessfulSampleAt = receivedAt;
   scheduleChartDraw();
@@ -209,18 +241,21 @@ async function startSampleStream() {
   if (!client.connected || paused || streamActive || !document.getElementById('settings-view').hidden) return;
   streamActive = true;
   lastSuccessfulSampleAt = 0;
+  updateLoggingUI();
   try {
     await client.startSampleStream();
     updateSessionStatus();
   } catch (error) {
     streamActive = false;
     setConnectionStatus(error.message);
+    updateLoggingUI();
   }
 }
 
 async function stopSampleStream() {
   if (!client.connected || !streamActive) return;
   streamActive = false;
+  updateLoggingUI();
   try {
     await client.stopSampleStream();
   } catch (error) {
@@ -291,6 +326,168 @@ function downloadCSV() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+function formatElapsed(milliseconds) {
+  const totalSeconds = Math.floor(milliseconds / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function formatByteSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function showLogMessage(message, state = 'info') {
+  const element = document.getElementById('log-message');
+  element.textContent = message;
+  element.dataset.state = state;
+  element.hidden = !message;
+}
+
+function showEmptyLogTable(message = 'No samples recorded yet.') {
+  const row = document.createElement('tr');
+  row.className = 'logging-empty';
+  const cell = document.createElement('td');
+  cell.colSpan = 5;
+  cell.textContent = message;
+  row.append(cell);
+  loggingTableBody.replaceChildren(row);
+}
+
+function appendLoggingTableRow(row) {
+  loggingTableBody.querySelector('.logging-empty')?.remove();
+  const tableRow = document.createElement('tr');
+  for (const value of [row[0], row[1], row[2], row[3], row[8]]) {
+    const cell = document.createElement('td');
+    cell.textContent = value;
+    tableRow.append(cell);
+  }
+  loggingTableBody.append(tableRow);
+  while (loggingTableBody.rows.length > LOG_TABLE_ROW_LIMIT) {
+    loggingTableBody.deleteRow(0);
+  }
+}
+
+function updateVisibleLogQuality() {
+  const firstLogIndex = Math.max(1, logRows.length - LOG_TABLE_ROW_LIMIT);
+  Array.from(loggingTableBody.rows).forEach((row, index) => {
+    if (!row.classList.contains('logging-empty')) {
+      row.cells[4].textContent = logRows[firstLogIndex + index][8];
+    }
+  });
+}
+
+function updateLoggingUI(now = Date.now()) {
+  if (isLogging) loggingElapsedMs = now - loggingStartedAt;
+  const stateElement = document.getElementById('log-state');
+  stateElement.textContent = logState === 'recording' ? 'Recording' : logState === 'stopped' ? 'Stopped' : 'Idle';
+  stateElement.dataset.state = logState;
+  document.getElementById('log-elapsed').textContent = formatElapsed(loggingElapsedMs);
+  document.getElementById('log-row-count').textContent = String(logRows.length - 1);
+  document.getElementById('log-csv-size').textContent = formatByteSize(loggingCsvBytes);
+  document.getElementById('btn-log-start').disabled =
+    isLogging || connectionState !== 'connected' || !streamActive || paused;
+  document.getElementById('btn-log-stop').disabled = !isLogging;
+  document.getElementById('btn-log-clear').disabled =
+    isLogging || (logRows.length <= 1 && logState === 'idle');
+  document.getElementById('btn-export').disabled = logRows.length <= 1;
+  logIntervalSelect.disabled = isLogging;
+  logDurationSelect.disabled = isLogging;
+  customDurationInput.disabled = isLogging || logDurationSelect.value !== 'custom';
+  customDurationField.hidden = logDurationSelect.value !== 'custom';
+}
+
+function selectedDurationLimitMs() {
+  if (logDurationSelect.value === 'custom') {
+    const seconds = Number(customDurationInput.value);
+    if (!customDurationInput.value.trim() || !Number.isFinite(seconds) || seconds < 0.001) return NaN;
+    return seconds * 1000;
+  }
+  const seconds = Number(logDurationSelect.value);
+  return seconds > 0 ? seconds * 1000 : null;
+}
+
+function checkLoggingDuration(now = Date.now()) {
+  if (isLogging && loggingDurationLimitMs !== null && now - loggingStartedAt >= loggingDurationLimitMs) {
+    stopLogging('Duration limit reached.');
+  } else if (isLogging) {
+    updateLoggingUI(now);
+  }
+}
+
+function shouldLogSample(row) {
+  const sampleTime = Date.parse(row[0]);
+  const intervalMs = Number(logIntervalSelect.value);
+  if (lastLoggedAt === null || intervalMs === 0 || sampleTime - lastLoggedAt >= intervalMs) {
+    lastLoggedAt = sampleTime;
+    return true;
+  }
+  return false;
+}
+
+function renderLogRow(row) {
+  loggingCsvBytes += row.join(',').length + 2;
+  appendLoggingTableRow(row);
+  if (logRows.length - 1 >= LOG_ROW_LIMIT) {
+    stopLogging(`Maximum of ${LOG_ROW_LIMIT.toLocaleString()} rows reached.`);
+  }
+}
+
+function startLogging() {
+  if (isLogging) return;
+  if (connectionState !== 'connected' || !streamActive || paused) {
+    showLogMessage('Connect the device and resume monitoring before starting a log.', 'error');
+    return;
+  }
+  const durationLimitMs = selectedDurationLimitMs();
+  if (Number.isNaN(durationLimitMs)) {
+    showLogMessage('Enter a custom duration of at least 0.001 seconds.', 'error');
+    return;
+  }
+
+  logRows = [LOG_HEADER.slice()];
+  loggingCsvBytes = LOG_HEADER.join(',').length + 2;
+  showEmptyLogTable();
+  loggingElapsedMs = 0;
+  loggingStartedAt = Date.now();
+  loggingDurationLimitMs = durationLimitMs;
+  lastLoggedAt = null;
+  logState = 'recording';
+  isLogging = true;
+  showLogMessage('');
+  loggingTimer = setInterval(() => checkLoggingDuration(), 250);
+  updateLoggingUI();
+}
+
+function stopLogging(message = '') {
+  if (!isLogging) return;
+  loggingElapsedMs = Date.now() - loggingStartedAt;
+  isLogging = false;
+  logState = 'stopped';
+  lastLoggedAt = null;
+  if (loggingTimer !== null) clearInterval(loggingTimer);
+  loggingTimer = null;
+  if (message) showLogMessage(message);
+  updateLoggingUI();
+}
+
+function clearLogging() {
+  if (isLogging) return;
+  logRows = [LOG_HEADER.slice()];
+  loggingCsvBytes = LOG_HEADER.join(',').length + 2;
+  loggingElapsedMs = 0;
+  loggingStartedAt = 0;
+  loggingDurationLimitMs = null;
+  lastLoggedAt = null;
+  logState = 'idle';
+  showEmptyLogTable();
+  showLogMessage('');
+  updateLoggingUI();
+}
+
 const V_RANGES = [[9.9999e-3,"mV",1e3],[99.999e-3,"mV",1e3],[999.99e-3,"mV",1e3],
                   [9.9999,"V",1],[99.999,"V",1],[999.99,"V",1],[9999.9,"V",1]];
 const I_RANGES = [[999.99e-3,"mA",1e3],
@@ -328,6 +525,11 @@ document.getElementById('btn-pause').addEventListener('click', () => {
 });
 document.getElementById('btn-reset').addEventListener('click', resetStats);
 document.getElementById('btn-export').addEventListener('click', downloadCSV);
+document.getElementById('btn-log-start').addEventListener('click', startLogging);
+document.getElementById('btn-log-stop').addEventListener('click', () => stopLogging());
+document.getElementById('btn-log-clear').addEventListener('click', clearLogging);
+logIntervalSelect.addEventListener('change', updateLoggingUI);
+logDurationSelect.addEventListener('change', updateLoggingUI);
 document.getElementById('avg-sel').addEventListener('change', event => setAvg(event.target.value));
 chartWindowSelect.addEventListener('change', () => {
   chartWindowSeconds = Number(chartWindowSelect.value);
@@ -335,5 +537,7 @@ chartWindowSelect.addEventListener('change', () => {
 });
 window.addEventListener('resize', () => drawChart(history, chartWindowSeconds));
 window.addEventListener('themechange', () => drawChart(history, chartWindowSeconds));
+showEmptyLogTable();
+updateLoggingUI();
 drawChart(history, chartWindowSeconds);
 checkSampleFreshness();

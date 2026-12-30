@@ -117,7 +117,6 @@
         <div class="controls">
           <button class="button" id="btn-pause" type="button">Pause</button>
           <button class="button" id="btn-reset" type="button">Reset min/max</button>
-          <button class="button" id="btn-export" type="button">Export CSV</button>
           <label class="avg-select">Hardware averaging
             <select id="avg-sel">
               <option value="1">1× · Fast</option>
@@ -128,6 +127,70 @@
               <option value="256">256×</option>
             </select>
           </label>
+        </div>
+      </section>
+
+      <section class="panel logging-panel" aria-labelledby="logging-title">
+        <div class="panel-heading">
+          <div><p class="eyebrow">DATA CAPTURE</p><h2 id="logging-title">Session Logging</h2></div>
+          <span id="log-state" class="logging-status" data-state="idle" role="status" aria-live="polite">Idle</span>
+        </div>
+        <div class="logging-settings">
+          <label class="field" for="log-interval">
+            Log interval
+            <select id="log-interval">
+              <option value="0">Every sample</option>
+              <option value="100">100 ms</option>
+              <option value="500">500 ms</option>
+              <option value="1000">1 s</option>
+              <option value="5000">5 s</option>
+              <option value="10000">10 s</option>
+            </select>
+          </label>
+          <label class="field" for="log-duration">
+            Duration limit
+            <select id="log-duration">
+              <option value="0">Manual (no limit)</option>
+              <option value="10">10 s</option>
+              <option value="60">1 min</option>
+              <option value="300">5 min</option>
+              <option value="1800">30 min</option>
+              <option value="3600">1 hr</option>
+              <option value="custom">Custom (seconds)</option>
+            </select>
+          </label>
+          <label class="field custom-duration-field" id="custom-duration-field" for="log-custom-duration" hidden>
+            Custom duration (seconds)
+            <input id="log-custom-duration" type="number" min="0.001" step="any" value="60" inputmode="decimal">
+          </label>
+        </div>
+        <div class="logging-controls">
+          <button class="button button-primary" id="btn-log-start" type="button">Start log</button>
+          <button class="button" id="btn-log-stop" type="button" disabled>Stop log</button>
+          <button class="button" id="btn-log-clear" type="button" disabled>Clear log</button>
+          <button class="button" id="btn-export" type="button" disabled>Export CSV</button>
+        </div>
+        <div class="logging-summary" aria-live="polite">
+          <span>Elapsed <strong id="log-elapsed">00:00:00</strong></span>
+          <span>Recorded rows <strong id="log-row-count">0</strong></span>
+          <span>Approx. CSV size <strong id="log-csv-size">0 B</strong></span>
+        </div>
+        <p id="log-message" class="logging-message" role="status" hidden></p>
+        <div class="logging-table-wrap" role="region" aria-label="Session log rows" tabindex="0">
+          <table class="logging-table">
+            <thead>
+              <tr>
+                <th scope="col">Timestamp</th>
+                <th scope="col">Voltage (V)</th>
+                <th scope="col">Current (mA)</th>
+                <th scope="col">Power (mW)</th>
+                <th scope="col">Data quality</th>
+              </tr>
+            </thead>
+            <tbody id="logging-table-body">
+              <tr class="logging-empty"><td colspan="5">No samples recorded yet.</td></tr>
+            </tbody>
+          </table>
         </div>
       </section>
       <footer class="page-footer">INA226 · Web Bluetooth · sequenced sample streaming</footer>
