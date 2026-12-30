@@ -13,6 +13,7 @@
 - Store device calibration/settings on the ESP32 filesystem, and validate inputs in the device command layer.
 - Keep features in focused modules rather than growing `main.py` or `web/js/app.js`.
 - Run `python3 -m unittest discover -s tests` after firmware logic changes and `node --check` on browser modules after JavaScript changes.
+- Update README.md if the behaviour or the installation changed
 
 ## Helping me run and debug this project
 
