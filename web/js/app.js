@@ -268,6 +268,7 @@ const client = new BLEClient(
   (message, connected = false) => setConnectionStatus(message, connected),
   connected => {
     document.getElementById('btn-connect').innerText = connected ? 'Reconnect' : 'Connect device';
+    document.getElementById('btn-connect-logging').innerText = connected ? 'Reconnect' : 'Connect device';
     document.getElementById('btn-connect-settings').innerText = connected ? 'Reconnect' : 'Connect device';
     if (connected) {
       refreshSettings()
@@ -288,20 +289,27 @@ async function refreshSettings() {
 }
 
 function setView(view) {
-  const showSettings = view === 'settings';
-  document.getElementById('monitor-view').hidden = showSettings;
-  document.getElementById('settings-view').hidden = !showSettings;
-  document.querySelector('main').classList.toggle('settings-shell', showSettings);
+  const views = ['monitor', 'logging', 'settings'];
+  const activeView = views.includes(view) ? view : 'monitor';
+  document.getElementById('monitor-view').hidden = activeView !== 'monitor';
+  document.getElementById('logging-view').hidden = activeView !== 'logging';
+  document.getElementById('settings-view').hidden = activeView !== 'settings';
+  document.querySelector('main').classList.toggle('settings-shell', activeView !== 'monitor');
   document.querySelectorAll('.site-nav [data-view]').forEach(link => {
-    const active = link.dataset.view === view;
+    const active = link.dataset.view === activeView;
     link.classList.toggle('active', active);
     if (active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  if (!showSettings) drawChart(history, chartWindowSeconds);
-  if (showSettings && client.connected) {
+  if (activeView === 'monitor') drawChart(history, chartWindowSeconds);
+  if (activeView === 'settings' && client.connected) {
     refreshSettings().catch(error => setConnectionStatus(error.message));
   }
+}
+
+function getViewFromHash() {
+  const view = location.hash.slice(1);
+  return ['monitor', 'logging', 'settings'].includes(view) ? view : 'monitor';
 }
 
 document.querySelectorAll('[data-view]').forEach(link => {
@@ -311,8 +319,8 @@ document.querySelectorAll('[data-view]').forEach(link => {
     else setView(view);
   });
 });
-window.addEventListener('hashchange', () => setView(location.hash === '#settings' ? 'settings' : 'monitor'));
-setView(location.hash === '#settings' ? 'settings' : 'monitor');
+window.addEventListener('hashchange', () => setView(getViewFromHash()));
+setView(getViewFromHash());
 
 function downloadCSV() {
   const csv = logRows.map(r => r.join(',')).join('\r\n');
@@ -510,6 +518,7 @@ const fmtI = (i_mA) => autoRange(i_mA / 1000, I_RANGES, I_DEC);
 const fmtP = (p_mW) => autoRange(p_mW / 1000, P_RANGES, P_DEC);
 
 document.getElementById('btn-connect').addEventListener('click', () => client.connect());
+document.getElementById('btn-connect-logging').addEventListener('click', () => client.connect());
 document.getElementById('btn-connect-settings').addEventListener('click', () => client.connect());
 document.getElementById('btn-pause').addEventListener('click', () => {
   paused = !paused;
