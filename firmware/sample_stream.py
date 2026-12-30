@@ -18,6 +18,10 @@ class SampleBatchBuffer:
         self._overflow_generation = 0
         self._reported_overflow_generation = 0
 
+    def __len__(self):
+        pending_count = self._pending[1] if self._pending is not None else 0
+        return len(self._samples) + pending_count
+
     def clear(self):
         self._samples.clear()
         self._pending = None

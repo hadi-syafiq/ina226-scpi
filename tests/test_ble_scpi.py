@@ -109,6 +109,9 @@ class BLEStreamTests(unittest.TestCase):
                 server.queue_sample(12.5, 250.0)
                 server.queue_sample(12.75, 275.0)
                 server.tick()
+                self.assertEqual(fake_ble.notifications, [])
+                FakeTime.sleep_ms(20)
+                server.tick()
                 connection, handle, packet = fake_ble.notifications[0]
                 samples, flags = decode_sample_packet(packet)
                 self.assertEqual((connection, handle, flags), (7, 13, 0))

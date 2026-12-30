@@ -50,6 +50,8 @@ class BLESCPI:
         self._rx_buf = ""
         self._seq = 0
         self._conn_handle = None
+        self._mtu = 23
+        self._sample_batch_since = None
         self._commands = []
         self._samples = SampleBatchBuffer()
         self._notify_retry_at = None
@@ -71,6 +73,7 @@ class BLESCPI:
             self._rx_buf = ""
             self._commands = []
             self._conn_handle = None
+            self._sample_batch_since = None
             self._scpi.streaming = False
             self._samples.clear()
             self._need_adv = True
@@ -83,9 +86,13 @@ class BLESCPI:
                     line, self._rx_buf = self._rx_buf.split("\n", 1)
                     print("SCPI RX:", line)
                     self._commands.append(line)
+        elif event == 21 and len(data) >= 2:
+            self._mtu = data[1]
 
     def queue_sample(self, voltage, current):
         if self._scpi.streaming and self._conn_handle is not None:
+            if len(self._samples) == 0:
+                self._sample_batch_since = time.ticks_ms()
             self._samples.push(voltage, current)
 
     def mark_sample_gap(self, count):
@@ -112,12 +119,23 @@ class BLESCPI:
 
         if not self._scpi.streaming or self._conn_handle is None:
             self._samples.clear()
+            self._sample_batch_since = None
             return
 
-        packet = self._samples.packet()
+        now_ms = time.ticks_ms()
+        payload_size = max(20, min(253, self._mtu - 3))
+        target_count = min(5, payload_size // 10)
+        if len(self._samples) == 0:
+            self._sample_batch_since = None
+            return
+        if (len(self._samples) < target_count
+                and self._sample_batch_since is not None
+                and time.ticks_diff(now_ms, self._sample_batch_since) < 20):
+            return
+
+        packet = self._samples.packet(payload_size)
         if packet is None:
             return
-        now_ms = time.ticks_ms()
         if self._notify_retry_at is not None and time.ticks_diff(now_ms, self._notify_retry_at) < 0:
             return
         try:
@@ -127,3 +145,4 @@ class BLESCPI:
             return
         self._notify_retry_at = None
         self._samples.sent()
+        self._sample_batch_since = now_ms if len(self._samples) else None
