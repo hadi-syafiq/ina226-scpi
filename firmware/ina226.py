@@ -17,14 +17,18 @@ class INA226:
         self._sampled = False
         self._bus_raw = 0
         self._shunt_raw = 0
+        self._read_buf = bytearray(2)
         self.set_average(1)
 
     def read_reg(self, reg, signed=False):
-        raw = self._i2c.readfrom_mem(INA226_ADDR, reg, 2)
-        value = (raw[0] << 8) | raw[1]
+        self._i2c.readfrom_mem_into(INA226_ADDR, reg, self._read_buf)
+        value = (self._read_buf[0] << 8) | self._read_buf[1]
         if signed and (value & 0x8000):
             value -= 65536
         return value
+
+    def is_ready(self):
+        return bool(self.read_reg(0x06) & 0x0008)
 
     @property
     def sample_period_us(self):
