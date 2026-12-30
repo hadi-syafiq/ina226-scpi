@@ -9,15 +9,12 @@ _NUS_UUID = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
 _RX_UUID = bluetooth.UUID("6E400002-B5A3-F393-E0A9-E50E24DCCA9E")
 _TX_UUID = bluetooth.UUID("6E400003-B5A3-F393-E0A9-E50E24DCCA9E")
 _SAMPLE_UUID = bluetooth.UUID("6E400004-B5A3-F393-E0A9-E50E24DCCA9E")
-_CCCD_UUID = bluetooth.UUID(0x2902)
 _NUS_SERVICE = (
     _NUS_UUID,
     (
-        (_TX_UUID, bluetooth.FLAG_READ | bluetooth.FLAG_NOTIFY,
-         ((_CCCD_UUID, bluetooth.FLAG_READ | bluetooth.FLAG_WRITE),)),
+        (_TX_UUID, bluetooth.FLAG_READ | bluetooth.FLAG_NOTIFY),
         (_RX_UUID, bluetooth.FLAG_WRITE | bluetooth.FLAG_WRITE_NO_RESPONSE),
-        (_SAMPLE_UUID, bluetooth.FLAG_READ | bluetooth.FLAG_NOTIFY,
-         ((_CCCD_UUID, bluetooth.FLAG_READ | bluetooth.FLAG_WRITE),)),
+        (_SAMPLE_UUID, bluetooth.FLAG_READ | bluetooth.FLAG_NOTIFY),
     ),
 )
 
@@ -43,12 +40,9 @@ class BLESCPI:
             pass
 
         self._ble.irq(self._irq)
-        ((self._tx_handle, self._cccd_handle, self._rx_handle,
-          self._sample_handle, self._sample_cccd_handle),) = (
+        ((self._tx_handle, self._rx_handle, self._sample_handle),) = (
             self._ble.gatts_register_services((_NUS_SERVICE,))
         )
-        self._ble.gatts_write(self._cccd_handle, b"\x00\x00")
-        self._ble.gatts_write(self._sample_cccd_handle, b"\x00\x00")
         self._ble.gatts_set_buffer(self._rx_handle, 128, True)
         self._ble.gatts_set_buffer(self._tx_handle, 256, False)
         self._ble.gatts_set_buffer(self._sample_handle, 256, False)
@@ -56,7 +50,6 @@ class BLESCPI:
         self._rx_buf = ""
         self._seq = 0
         self._conn_handle = None
-        self._sample_subscribed = False
         self._commands = []
         self._samples = SampleBatchBuffer()
         self._notify_retry_at = None
@@ -78,18 +71,12 @@ class BLESCPI:
             self._rx_buf = ""
             self._commands = []
             self._conn_handle = None
-            self._sample_subscribed = False
             self._scpi.streaming = False
             self._samples.clear()
             self._need_adv = True
         elif event == 3:
             _, value_handle = data
-            if value_handle == self._sample_cccd_handle:
-                cccd = self._ble.gatts_read(value_handle)
-                self._sample_subscribed = bool(cccd and cccd[0] & 1)
-                if not self._sample_subscribed:
-                    self._samples.clear()
-            elif value_handle == self._rx_handle:
+            if value_handle == self._rx_handle:
                 chunk = self._ble.gatts_read(self._rx_handle).decode("utf-8", "ignore")
                 self._rx_buf += chunk
                 while "\n" in self._rx_buf:
@@ -98,11 +85,11 @@ class BLESCPI:
                     self._commands.append(line)
 
     def queue_sample(self, voltage, current):
-        if self._scpi.streaming and self._sample_subscribed and self._conn_handle is not None:
+        if self._scpi.streaming and self._conn_handle is not None:
             self._samples.push(voltage, current)
 
     def mark_sample_gap(self, count):
-        if self._scpi.streaming and self._sample_subscribed and self._conn_handle is not None:
+        if self._scpi.streaming and self._conn_handle is not None:
             self._samples.skip(count)
 
     def tick(self):
@@ -123,7 +110,7 @@ class BLESCPI:
                 out = bytes([self._seq]) + (response + "\n").encode("utf-8")
                 self._ble.gatts_write(self._tx_handle, out)
 
-        if not self._scpi.streaming or not self._sample_subscribed or self._conn_handle is None:
+        if not self._scpi.streaming or self._conn_handle is None:
             self._samples.clear()
             return
 
@@ -136,7 +123,6 @@ class BLESCPI:
         try:
             self._ble.gatts_notify(self._conn_handle, self._sample_handle, packet)
         except OSError:
-            # Keep the pending batch for retry if the BLE stack cannot queue it.
             self._notify_retry_at = time.ticks_add(now_ms, 20)
             return
         self._notify_retry_at = None
