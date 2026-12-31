@@ -102,8 +102,9 @@ The dashboard starts in 16× hardware averaging mode and receives sequenced
 sample batches through BLE notifications. Sampling continues independently of
 chart redraws; the chart retains samples received during the selected time
 window (up to 60 seconds), while statistics include all received samples since
-reset. If BLE or firmware buffering drops samples, the dashboard marks the
-chart, statistics, and CSV data incomplete.
+reset. The dashboard marks the chart, statistics, and CSV data incomplete
+when samples are missed; it distinguishes sampling gaps from BLE queue
+overflow so the warning identifies the source.
 The current INA226 conversion setting takes about 2.116 ms per channel, or
 67.712 ms per bus-and-shunt result at 16×, before software and BLE overhead.
 

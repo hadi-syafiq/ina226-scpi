@@ -124,7 +124,7 @@ class BLESCPI:
 
         now_ms = time.ticks_ms()
         payload_size = max(20, min(253, self._mtu - 3))
-        target_count = min(5, payload_size // 10)
+        target_count = payload_size // 10
         if len(self._samples) == 0:
             self._sample_batch_since = None
             return

@@ -29,6 +29,9 @@ class FakeTime:
     def sleep_ms(self, milliseconds):
         self.now += milliseconds * 1000
 
+    def sleep_us(self, microseconds):
+        self.now += microseconds
+
 
 class FakeSensor:
     def __init__(self, sample_period_us, ready_results):
@@ -98,18 +101,21 @@ class MainSamplingTests(unittest.TestCase):
         observed = {}
 
         def on_tick(server, namespace):
-            if server.tick_count == 2:
+            if server.tick_count == 10:
                 observed["deadline_after_not_ready"] = namespace["next_sample"]
                 observed["gaps_after_not_ready"] = list(server.gaps)
+                observed["samples_after_not_ready"] = list(server.samples)
 
-        namespace, server, _ = self.run_main(sensor, on_tick, stop_after=7)
+        namespace, server, _ = self.run_main(sensor, on_tick, stop_after=11)
 
         self.assertEqual(observed["deadline_after_not_ready"], 5000)
         self.assertEqual(observed["gaps_after_not_ready"], [])
+        self.assertEqual(observed["samples_after_not_ready"], [])
+        self.assertEqual(sensor.ready_calls, 2)
         self.assertEqual(sensor.sample_calls, 1)
         self.assertEqual(len(server.samples), 1)
         self.assertEqual(server.gaps, [])
-        self.assertEqual(namespace["next_sample"], 11000)
+        self.assertEqual(namespace["next_sample"], 10000)
 
     def test_average_change_clears_ready_latch_and_resets_deadline(self):
         sensor = FakeSensor(5000, [True])
@@ -122,9 +128,22 @@ class MainSamplingTests(unittest.TestCase):
 
         self.assertEqual(namespace["sample_period"], 20000)
         self.assertEqual(namespace["next_sample"], 20000)
-        self.assertEqual(sensor.ready_calls, 1)
+        self.assertEqual(sensor.ready_calls, 0)
         self.assertEqual(sensor.sample_calls, 0)
         self.assertEqual(server.samples, [])
+
+    def test_late_ready_sample_marks_only_missed_deadlines(self):
+        sensor = FakeSensor(5000, [True])
+
+        def on_tick(server, namespace):
+            if server.tick_count == 1:
+                namespace["time"].now += 11000
+
+        namespace, server, _ = self.run_main(sensor, on_tick, stop_after=2)
+
+        self.assertEqual(server.gaps, [1])
+        self.assertEqual(len(server.samples), 1)
+        self.assertEqual(namespace["next_sample"], 15000)
 
 
 if __name__ == "__main__":

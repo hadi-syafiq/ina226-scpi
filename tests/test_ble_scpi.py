@@ -106,8 +106,8 @@ class BLEStreamTests(unittest.TestCase):
                 server.tick()
                 self.assertEqual(fake_ble.writes[10], b"\x01OK\n")
 
-                server.queue_sample(12.5, 250.0)
-                server.queue_sample(12.75, 275.0)
+                for index in range(6):
+                    server.queue_sample(12.5 + index, 250.0 + index)
                 server.tick()
                 self.assertEqual(fake_ble.notifications, [])
                 FakeTime.sleep_ms(20)
@@ -115,8 +115,8 @@ class BLEStreamTests(unittest.TestCase):
                 connection, handle, packet = fake_ble.notifications[0]
                 samples, flags = decode_sample_packet(packet)
                 self.assertEqual((connection, handle, flags), (7, 13, 0))
-                self.assertEqual([(sample[1], sample[2]) for sample in samples],
-                                 [(12.5, 250.0), (12.75, 275.0)])
+                self.assertEqual(len(samples), 6)
+                self.assertEqual(samples[-1][1:], (17.5, 255.0))
             finally:
                 sys.modules.pop("ble_scpi", None)
 
