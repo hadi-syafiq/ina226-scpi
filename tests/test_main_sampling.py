@@ -39,20 +39,26 @@ class FakeSensor:
         self.ready_results = list(ready_results)
         self.ready_calls = 0
         self.sample_calls = 0
+        self.ready_duration_us = 0
+        self.sample_duration_us = 0
+        self.clock = None
 
     def is_ready(self):
         self.ready_calls += 1
+        self.clock.now += self.ready_duration_us
         if self.ready_results:
             return self.ready_results.pop(0)
         return False
 
     def sample(self):
         self.sample_calls += 1
+        self.clock.now += self.sample_duration_us
 
 
 class MainSamplingTests(unittest.TestCase):
     def run_main(self, sensor, on_tick, stop_after):
         fake_time = FakeTime()
+        sensor.clock = fake_time
         output = []
         namespace = {
             "__name__": "main",
@@ -69,6 +75,13 @@ class MainSamplingTests(unittest.TestCase):
 
             def mark_sample_gap(self, count):
                 self.gaps.append(count)
+
+            @property
+            def max_notify_us(self):
+                return 1800
+
+            def reset_notify_max(self):
+                pass
 
             def queue_sample(self, voltage, current):
                 self.samples.append((voltage, current))
@@ -138,6 +151,8 @@ class MainSamplingTests(unittest.TestCase):
 
     def test_late_ready_sample_marks_only_missed_deadlines(self):
         sensor = FakeSensor(5000, [True])
+        sensor.ready_duration_us = 300
+        sensor.sample_duration_us = 700
 
         def on_tick(server, namespace):
             if server.tick_count == 1:
@@ -149,7 +164,8 @@ class MainSamplingTests(unittest.TestCase):
         self.assertEqual(len(server.samples), 1)
         self.assertEqual(namespace["next_sample"], 15000)
         self.assertTrue(any(
-            "GAP n=1 late=6200us tickmax=11000us" in line
+            "GAP n=1 late=6500us tickmax=11000us "
+            "readymax=300us readmax=700us notifymax=1800us" in line
             for line in output
         ))
 

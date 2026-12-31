@@ -55,6 +55,7 @@ class BLESCPI:
         self._commands = []
         self._samples = SampleBatchBuffer()
         self._notify_retry_at = None
+        self._max_notify_us = 0
         self._need_adv = True
 
         nus_bytes = bytes(_NUS_UUID)
@@ -99,6 +100,13 @@ class BLESCPI:
         if self._scpi.streaming and self._conn_handle is not None:
             self._samples.skip(count)
 
+    @property
+    def max_notify_us(self):
+        return self._max_notify_us
+
+    def reset_notify_max(self):
+        self._max_notify_us = 0
+
     def tick(self):
         if self._need_adv:
             self._need_adv = False
@@ -138,11 +146,16 @@ class BLESCPI:
             return
         if self._notify_retry_at is not None and time.ticks_diff(now_ms, self._notify_retry_at) < 0:
             return
+        notify_started = time.ticks_us()
         try:
             self._ble.gatts_notify(self._conn_handle, self._sample_handle, packet)
         except OSError:
             self._notify_retry_at = time.ticks_add(now_ms, 20)
             return
+        finally:
+            notify_us = time.ticks_diff(time.ticks_us(), notify_started)
+            if notify_us > self._max_notify_us:
+                self._max_notify_us = notify_us
         self._notify_retry_at = None
         self._samples.sent()
         self._sample_batch_since = now_ms if len(self._samples) else None
