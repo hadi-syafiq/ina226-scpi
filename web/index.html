@@ -41,6 +41,8 @@
           <p class="eyebrow">LIVE INSTRUMENTATION</p>
           <h1>Power monitor</h1>
           <p class="intro-copy">Real-time readings from your INA226 over Bluetooth.</p>
+          <span id="session-status" class="session-status monitor-session-status" data-state="inactive" aria-live="polite">Session inactive · Disconnected</span>
+          <span id="sample-warning" class="sample-warning monitor-page-warning" role="status" hidden></span>
         </div>
         <button class="button button-primary connect-button" id="btn-connect" type="button">Connect device</button>
       </section>
@@ -102,28 +104,9 @@
           <span><span class="dot current-dot"></span><span id="i-legend">Current</span></span>
         </div>
         <canvas id="chart" aria-label="Live voltage and current chart"></canvas>
-      </section>
-
-      <section class="panel controls-panel" aria-label="Monitoring controls">
-        <div class="panel-heading controls-heading">
-          <div><p class="eyebrow">ACQUISITION</p><h2>Monitoring controls</h2></div>
-          <span id="session-status" class="session-status" data-state="inactive" aria-live="polite">Session inactive · Disconnected</span>
-          <span id="sample-warning" class="sample-warning" role="status" hidden></span>
-          
-        </div>
-        <div class="controls">
+        <div class="chart-actions" aria-label="Chart controls">
           <button class="button" id="btn-pause" type="button">Pause</button>
           <button class="button" id="btn-reset" type="button">Reset min/max</button>
-          <label class="avg-select">Hardware averaging
-            <select id="avg-sel">
-              <option value="1">1× · Fast</option>
-              <option value="4">4×</option>
-              <option value="16" selected>16×</option>
-              <option value="64">64×</option>
-              <option value="128">128×</option>
-              <option value="256">256×</option>
-            </select>
-          </label>
         </div>
       </section>
 
@@ -219,6 +202,25 @@
           <p class="intro-copy">Tune current and voltage readings. Changes are saved on the connected device.</p>
         </div>
         <button class="button button-primary connect-button" id="btn-connect-settings" type="button">Connect device</button>
+      </section>
+
+      <section class="panel settings-card" aria-labelledby="averaging-title">
+        <div class="panel-heading">
+          <div><p class="eyebrow">ACQUISITION</p><h2 id="averaging-title">Hardware averaging</h2></div>
+        </div>
+        <p class="section-copy">Set the number of readings the INA226 combines internally. Higher averaging is steadier but slower.</p>
+        <div class="settings-form averaging-form">
+          <label class="field" for="avg-sel">Averaging
+            <select id="avg-sel">
+              <option value="1">1× · Fast</option>
+              <option value="4">4×</option>
+              <option value="16" selected>16×</option>
+              <option value="64">64×</option>
+              <option value="128">128×</option>
+              <option value="256">256×</option>
+            </select>
+          </label>
+        </div>
       </section>
 
       <section class="panel settings-card" aria-labelledby="current-title">
