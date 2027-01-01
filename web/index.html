@@ -203,6 +203,27 @@
         <button class="button button-primary connect-button" id="btn-connect-settings" type="button">Connect device</button>
       </section>
 
+      <section class="panel settings-card" aria-labelledby="conversion-time-title">
+        <div class="panel-heading">
+          <div><p class="eyebrow">ACQUISITION</p><h2 id="conversion-time-title">Conversion time</h2></div>
+        </div>
+        <p class="section-copy">Set the conversion time used for both shunt and bus readings. Longer times improve noise rejection but slow measurements.</p>
+        <div class="settings-form averaging-form">
+          <label class="field" for="conversion-time-sel">Conversion time
+            <select id="conversion-time-sel">
+              <option value="140">140 µs</option>
+              <option value="204">204 µs</option>
+              <option value="332">332 µs</option>
+              <option value="588">588 µs</option>
+              <option value="1100">1.1 ms</option>
+              <option value="2116" selected>2.116 ms · Default</option>
+              <option value="4156">4.156 ms</option>
+              <option value="8244">8.244 ms</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
       <section class="panel settings-card" aria-labelledby="averaging-title">
         <div class="panel-heading">
           <div><p class="eyebrow">ACQUISITION</p><h2 id="averaging-title">Hardware averaging</h2></div>
@@ -213,8 +234,8 @@
             <select id="avg-sel">
               <option value="1">1× · Fast (noisy)</option>
               <option value="4">4×</option>
-              <option value="16">16×</option>
-              <option value="64" selected>64× · Default</option>
+              <option value="16" selected>16× · Default</option>
+              <option value="64">64×</option>
               <option value="128">128×</option>
               <option value="256">256× · Slow</option>
             </select>

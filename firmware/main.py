@@ -1,6 +1,7 @@
 import bluetooth
 import time
 from ble_scpi import BLESCPI
+from acquisition_settings import AcquisitionSettings
 from calibration import VoltageCalibration
 from current_settings import CurrentSettings
 from ina226 import INA226
@@ -9,9 +10,10 @@ from scpi import SCPI
 
 DEVICE_NAME = "INA226-SCPI"
 current_settings = CurrentSettings()
-sensor = INA226(current_settings)
+acquisition_settings = AcquisitionSettings()
+sensor = INA226(current_settings, acquisition_settings)
 calibration = VoltageCalibration()
-scpi = SCPI(sensor, calibration, current_settings)
+scpi = SCPI(sensor, calibration, current_settings, acquisition_settings)
 server = BLESCPI(bluetooth.BLE(), scpi)
 print("BLE SCPI Server '{}' running...".format(DEVICE_NAME))
 
