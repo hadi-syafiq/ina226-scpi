@@ -98,8 +98,11 @@ class MainSamplingTests(unittest.TestCase):
             "ble_scpi": SimpleNamespace(BLESCPI=FakeServer),
             "calibration": SimpleNamespace(VoltageCalibration=lambda: object()),
             "current_settings": SimpleNamespace(CurrentSettings=lambda: object()),
+            "acquisition_settings": SimpleNamespace(
+                AcquisitionSettings=lambda: SimpleNamespace(conversion_time_us=2116)
+            ),
             "ina226": SimpleNamespace(
-                INA226=lambda current_settings: sensor
+                INA226=lambda current_settings, acquisition_settings: sensor
             ),
             "scpi": SimpleNamespace(
                 SCPI=lambda *args: SimpleNamespace(

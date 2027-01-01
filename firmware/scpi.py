@@ -5,10 +5,13 @@ AVG_MAP = {1: 0, 4: 1, 16: 2, 64: 3, 128: 4, 256: 5, 512: 6, 1024: 7}
 
 
 class SCPI:
-    def __init__(self, sensor, calibration, current_settings=None):
+    def __init__(
+        self, sensor, calibration, current_settings=None, acquisition_settings=None
+    ):
         self._sensor = sensor
         self._calibration = calibration
         self._current_settings = current_settings
+        self._acquisition_settings = acquisition_settings
         self.streaming = False
 
     def measurements(self):
@@ -109,15 +112,37 @@ class SCPI:
                     return "OK"
                 except OSError:
                     return "ERR:CAL_STORAGE"
+        if self._acquisition_settings is not None:
+            if upper == "CONF:AVG?":
+                return str(self._acquisition_settings.average_samples)
+            if upper == "CONF:CONV?":
+                return str(self._acquisition_settings.conversion_time_us)
+            if upper.startswith("CONF:CONV "):
+                try:
+                    value = int(command[len("CONF:CONV "):].strip())
+                    self._acquisition_settings.set_conversion_time_us(value)
+                except (ValueError, IndexError):
+                    return "ERR:INVALID_CONV"
+                except OSError:
+                    return "ERR:CONV_STORAGE"
+                self._sensor.set_conversion_time(value)
+                return "OK"
         if upper.startswith("CONF:AVG "):
             try:
                 samples = int(command.split()[1])
                 if samples not in AVG_MAP:
                     return "ERR:INVALID_AVG"
-                self._sensor.set_average(samples)
-                return "OK"
             except (ValueError, IndexError):
                 return "ERR:INVALID_AVG"
+            if self._acquisition_settings is not None:
+                try:
+                    self._acquisition_settings.set_average_samples(samples)
+                except ValueError:
+                    return "ERR:INVALID_AVG"
+                except OSError:
+                    return "ERR:AVG_STORAGE"
+            self._sensor.set_average(samples)
+            return "OK"
         if upper == "STREAM:START":
             self.streaming = True
             return "OK"

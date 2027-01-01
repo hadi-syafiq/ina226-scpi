@@ -2,6 +2,7 @@ import { BLEClient } from './ble.js';
 import { drawChart, trimHistoryToWindow } from './chart.js';
 import { setupCalibration } from './calibration.js';
 import { setupCurrentSettings } from './current.js';
+import { setupAcquisitionSettings } from './acquisition.js';
 
 let paused = false;
 let sessionState = 'active';
@@ -121,12 +122,21 @@ function checkSampleFreshness() {
 async function setAvg(n) {
   try {
     await client.query('CONF:AVG ' + n);
-    samplePeriodMs = 2 * 2.116 * Number(n);
+    updateSamplePeriod();
+    setConnectionStatus('Hardware averaging saved on the device.', true);
     return true;
   } catch (error) {
     setConnectionStatus(error.message);
+    await refreshAcquisitionSettings()
+      .catch(refreshError => setConnectionStatus(refreshError.message));
     return false;
   }
+}
+
+function updateSamplePeriod() {
+  const conversionTimeMs = Number(document.getElementById('conversion-time-sel').value) / 1000;
+  const averageSamples = Number(document.getElementById('avg-sel').value);
+  samplePeriodMs = 2 * conversionTimeMs * averageSamples;
 }
 
 function markDataIncomplete(missing, reason) {
@@ -272,8 +282,7 @@ const client = new BLEClient(
     document.getElementById('btn-connect-settings').innerText = connected ? 'Reconnect' : 'Connect device';
     if (connected) {
       refreshSettings()
-        .then(() => setAvg(document.getElementById('avg-sel').value))
-        .then(configured => configured && startSampleStream())
+        .then(() => startSampleStream())
         .catch(error => setConnectionStatus(error.message));
     }
   },
@@ -283,9 +292,16 @@ const client = new BLEClient(
 
 const refreshCalibration = setupCalibration(client, setConnectionStatus);
 const refreshCurrentSettings = setupCurrentSettings(client, setConnectionStatus, resetStats);
+const refreshAcquisitionSettings = setupAcquisitionSettings(
+  client, setConnectionStatus, updateSamplePeriod
+);
 
 async function refreshSettings() {
-  await Promise.all([refreshCalibration(), refreshCurrentSettings()]);
+  await Promise.all([
+    refreshCalibration(),
+    refreshCurrentSettings(),
+    refreshAcquisitionSettings()
+  ]);
 }
 
 function setView(view) {

@@ -46,6 +46,7 @@ their datasheets.
 
    ```powershell
    py -m mpremote cp firmware/main.py :main.py
+   py -m mpremote cp firmware/acquisition_settings.py :acquisition_settings.py
    py -m mpremote cp firmware/ina226.py :ina226.py
    py -m mpremote cp firmware/calibration.py :calibration.py
    py -m mpremote cp firmware/current_settings.py :current_settings.py
@@ -98,7 +99,12 @@ their datasheets.
   `settings.js`, and `theme.js` handle BLE, streamed samples, device settings,
   calibration, charting, view setup, and the shared color theme.
 
-The dashboard starts in 16× hardware averaging mode and receives sequenced
+The dashboard offers eight INA226 conversion times from 140 µs to 8.244 ms per
+channel. The selected time applies to both shunt and bus conversions and is
+saved in `acquisition_settings.json` on the ESP32-C3. Hardware averaging is
+saved in the same file. Both settings are restored after reconnect or reboot;
+their defaults are 2.116 ms per channel and 16× averaging. Combined, they
+determine the measurement sample period. The dashboard receives sequenced
 sample batches through BLE notifications. Sampling continues independently of
 chart redraws; the chart retains samples received during the selected time
 window (up to 60 seconds), while statistics include all received samples since
@@ -109,7 +115,7 @@ serial timing diagnostic when its sampling loop misses conversions. It reports
 `GAP n=<count> late=<us>us tickmax=<us>us readymax=<us>us readmax=<us>us notifymax=<us>us`.
 The max fields report the longest `server.tick()`, INA226 ready check, INA226
 read, and BLE notification call since the previous sample.
-The current INA226 conversion setting takes about 2.116 ms per channel, or
+At the default settings, INA226 conversion takes about 2.116 ms per channel, or
 67.712 ms per bus-and-shunt result at 16×, before software and BLE overhead.
 
 ## Session logging
@@ -139,7 +145,10 @@ Commands are newline-terminated and sent over the BLE UART-style service.
 | `MEAS:CURR?` or `MEAS:CURR:DC?` | Current in milliamps |
 | `MEAS:POW?` or `MEAS:POWER?` | Calibrated power in milliwatts |
 | `MEAS:ALL?` | Comma-separated calibrated voltage (V), current (mA), and power (mW) |
-| `CONF:AVG n` | Set INA226 averaging to a supported sample count: 1, 4, 16, 64, 128, 256, 512, or 1024 |
+| `CONF:AVG?` | Query the saved INA226 averaging sample count |
+| `CONF:AVG n` | Set and save INA226 averaging to 1, 4, 16, 64, 128, 256, 512, or 1024 samples |
+| `CONF:CONV?` | Query the saved INA226 conversion time in microseconds |
+| `CONF:CONV us` | Set both INA226 conversion times to 140, 204, 332, 588, 1100, 2116, 4156, or 8244 microseconds; saves the choice on the device |
 | `STREAM:START` | Start forwarding sample batches over the BLE sample notification characteristic |
 | `STREAM:STOP` | Stop forwarding sample batches; background acquisition continues |
 | `CONF:SHUNT?` | Query the configured shunt resistance in ohms |
