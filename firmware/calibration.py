@@ -74,6 +74,15 @@ class VoltageCalibration:
         self._save([])
         self._points = []
 
+    def delete(self, index):
+        if not isinstance(index, int) or isinstance(index, bool):
+            raise ValueError("Calibration point index must be an integer")
+        if index < 1 or index > len(self._points):
+            raise ValueError("Calibration point index is out of range")
+        updated = self._points[:index - 1] + self._points[index:]
+        self._save(updated)
+        self._points = updated
+
     def correct(self, measured):
         points = self._points
         if not points:

@@ -149,6 +149,7 @@ Commands are newline-terminated and sent over the BLE UART-style service.
 | `CAL:CURR:CLEAR` | Reset current fine-tuning gain to 1 |
 | `CAL:POINTS?` | Semicolon-separated `measured_V,reference_V` point pairs |
 | `CAL:ADD measured_V,reference_V` | Save a calibration point |
+| `CAL:DELETE index` | Delete one calibration point by its 1-based position in the sorted point list |
 | `CAL:CLEAR` | Clear calibration and use raw voltage |
 
 The device returns `ERR:INVALID_*`, `ERR:CAL_FULL`, or `ERR:CAL_STORAGE`
@@ -163,8 +164,10 @@ reading, then press **Save point**. Repeat at other voltages for up to 10
 points. Points may be added in any order; the ESP32 sorts them and applies
 piecewise-linear interpolation, extrapolating the nearest segment outside the
 calibrated range. With one point, it applies an offset. With no points, it
-reports raw INA226 voltage. Use **Clear calibration** to remove all saved
-points and return to raw readings. Calibration is stored in `calibration.json`
+reports raw INA226 voltage. Use **Remove** next to a point to delete only that
+entry after confirming its measured and reference voltages, or use **Clear
+calibration** to remove all saved points and return to raw readings. Remaining
+points stay sorted by measured voltage. Calibration is stored in `calibration.json`
 on the ESP32-C3 filesystem and survives resets. Each measured and reference
 value must be between 0 and 36 V, points must be at least 0.0001 V apart, and
 the calibration holds at most 10 points.
