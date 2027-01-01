@@ -222,9 +222,7 @@
             </select>
           </label>
         </div>
-      </section>
 
-      <section class="panel settings-card" aria-labelledby="averaging-title">
         <div class="panel-heading">
           <div><p class="eyebrow">ACQUISITION</p><h2 id="averaging-title">Hardware averaging</h2></div>
         </div>
@@ -232,16 +230,17 @@
         <div class="settings-form averaging-form">
           <label class="field" for="avg-sel">Averaging
             <select id="avg-sel">
-              <option value="1">1× · Fast (noisy)</option>
+              <option value="1">1×</option>
               <option value="4">4×</option>
-              <option value="16" selected>16× · Default</option>
+              <option value="16" selected>16×</option>
               <option value="64">64×</option>
               <option value="128">128×</option>
-              <option value="256">256× · Slow</option>
+              <option value="256">256×</option>
             </select>
           </label>
-        </div>
+        </div>        
       </section>
+
 
       <section class="panel settings-card" aria-labelledby="current-title">
         <div class="panel-heading">
@@ -267,7 +266,7 @@
           <div><p class="eyebrow">VOLTAGE</p><h2 id="voltage-title">Calibration points</h2></div>
           <span class="setting-value" id="cal-count">0/10 calibration points</span>
         </div>
-        <p class="section-copy">Apply a known input voltage, capture the device reading, then enter the voltage shown by your reference meter. Calibration is stored on this device.</p>
+        <p class="section-copy">Apply a known input voltage, capture the device reading, then enter the voltage shown by your reference meter.</p>
         <div class="settings-form voltage-form">
           <button class="button button-primary" id="cal-capture" type="button">Capture device voltage</button>
           <label class="field">Captured voltage <span>(V)</span>
