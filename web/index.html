@@ -40,7 +40,6 @@
         <div>
           <p class="eyebrow">LIVE INSTRUMENTATION</p>
           <h1>Power monitor</h1>
-          <p class="intro-copy">Real-time readings from your INA226 over Bluetooth.</p>
           <span id="session-status" class="session-status monitor-session-status" data-state="inactive" aria-live="polite">Session inactive · Disconnected</span>
           <span id="sample-warning" class="sample-warning monitor-page-warning" role="status" hidden></span>
         </div>
@@ -212,12 +211,12 @@
         <div class="settings-form averaging-form">
           <label class="field" for="avg-sel">Averaging
             <select id="avg-sel">
-              <option value="1">1× · Fast</option>
+              <option value="1">1× · Fast (noisy)</option>
               <option value="4">4×</option>
-              <option value="16" selected>16×</option>
-              <option value="64">64×</option>
+              <option value="16">16×</option>
+              <option value="64" selected>64× · Default</option>
               <option value="128">128×</option>
-              <option value="256">256×</option>
+              <option value="256">256× · Slow</option>
             </select>
           </label>
         </div>
