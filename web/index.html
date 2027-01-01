@@ -40,6 +40,7 @@
         <div>
           <p class="eyebrow">LIVE INSTRUMENTATION</p>
           <h1>Power monitor</h1>
+          <p class="intro-copy">Real-time readings from your INA226 over Bluetooth.</p>
           <span id="session-status" class="session-status monitor-session-status" data-state="inactive" aria-live="polite">Session inactive · Disconnected</span>
           <span id="sample-warning" class="sample-warning monitor-page-warning" role="status" hidden></span>
         </div>
@@ -167,6 +168,7 @@
           <span>Recorded rows <strong id="log-row-count">0</strong></span>
           <span>Approx. CSV size <strong id="log-csv-size">0 B</strong></span>
         </div>
+        <p>The table below displays up to 500 log entries. For the complete dataset, click the Export CSV button.</p>
         <p id="log-message" class="logging-message" role="status" hidden></p>
         <div class="logging-table-wrap" role="region" aria-label="Session log rows" tabindex="0">
           <table class="logging-table">
@@ -207,7 +209,7 @@
         <div class="panel-heading">
           <div><p class="eyebrow">ACQUISITION</p><h2 id="conversion-time-title">Conversion time</h2></div>
         </div>
-        <p class="section-copy">Set the conversion time used for both shunt and bus readings. Longer times improve noise rejection but slow measurements.</p>
+        <p class="section-copy">Set the conversion time for both shunt and bus readings. Start by selecting the highest setting for the cleanest measurements, using hardware averaging to fine-tune. If the lowest averaging setting still isn't enough, you can safely lower the conversion time.</p>
         <div class="settings-form averaging-form">
           <label class="field" for="conversion-time-sel">Conversion time
             <select id="conversion-time-sel">
@@ -216,13 +218,13 @@
               <option value="332">332 µs</option>
               <option value="588">588 µs</option>
               <option value="1100">1.1 ms</option>
-              <option value="2116" selected>2.116 ms · Default</option>
+              <option value="2116">2.116 ms</option>
               <option value="4156">4.156 ms</option>
-              <option value="8244">8.244 ms</option>
+              <option value="8244" selected>8.244 ms · Default</option>
             </select>
           </label>
         </div>
-<hr class="section-divider">
+<br><hr class="section-divider">
         <div class="panel-heading">
           <div><h2 id="averaging-title">Hardware averaging</h2></div>
         </div>
