@@ -352,6 +352,8 @@ select, input {
 .voltage-form .field { min-width: 140px; }
 .calibration-points { display: grid; gap: 8px; margin: 18px 0 0; padding: 0; list-style-position: inside; color: var(--muted); font-size: 14px; }
 .calibration-points li { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-muted); }
+.calibration-point-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.calibration-point-remove { flex: 0 0 auto; }
 .page-footer { padding: 20px 0 28px; color: var(--muted); font-size: 12px; text-align: center; }
 
 @media (max-width: 760px) {

@@ -35,6 +35,25 @@ class VoltageCalibrationTests(unittest.TestCase):
         restored.clear()
         self.assertEqual(VoltageCalibration(str(self.path)).points(), [])
 
+    def test_delete_point_preserves_sorted_remaining_points_and_persists(self):
+        self.calibration.add(5.0, 5.1)
+        self.calibration.add(2.0, 2.1)
+        self.calibration.add(8.0, 8.1)
+
+        self.calibration.delete(2)
+
+        expected = [[2.0, 2.1], [8.0, 8.1]]
+        self.assertEqual(self.calibration.points(), expected)
+        self.assertEqual(VoltageCalibration(str(self.path)).points(), expected)
+
+    def test_delete_rejects_invalid_index(self):
+        self.calibration.add(2.0, 2.1)
+        for index in (0, 2, -1, 1.5, True):
+            with self.subTest(index=index):
+                with self.assertRaises(ValueError):
+                    self.calibration.delete(index)
+        self.assertEqual(self.calibration.points(), [[2.0, 2.1]])
+
     def test_points_are_sorted_and_invalid_points_rejected(self):
         self.calibration.add(5.0, 5.1)
         self.calibration.add(2.0, 2.1)
@@ -74,6 +93,11 @@ class ScpiCalibrationTests(unittest.TestCase):
             self.assertEqual(scpi.handle("CAL:ADD 3.0000,3.1000"), "OK")
             self.assertEqual(scpi.handle("MEAS:ALL?"), "3.1000,100.000,310.000")
             self.assertEqual(scpi.handle("CAL:POINTS?"), "3.000000,3.100000")
+            self.assertEqual(scpi.handle("CAL:ADD 5.0000,5.1000"), "OK")
+            self.assertEqual(scpi.handle("CAL:DELETE 1"), "OK")
+            self.assertEqual(scpi.handle("CAL:POINTS?"), "5.000000,5.100000")
+            self.assertEqual(scpi.handle("CAL:DELETE 0"), "ERR:INVALID_CAL_INDEX")
+            self.assertEqual(scpi.handle("CAL:DELETE invalid"), "ERR:INVALID_CAL_INDEX")
             self.assertEqual(scpi.handle("CAL:CLEAR"), "OK")
             self.assertEqual(scpi.handle("MEAS:ALL?"), "3.0000,100.000,300.000")
             self.assertEqual(scpi.handle("CAL:ADD nan,3"), "ERR:INVALID_CAL")

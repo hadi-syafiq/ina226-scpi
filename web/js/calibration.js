@@ -20,9 +20,33 @@ export function setupCalibration(client, setStatus) {
 
   function renderPoints(points) {
     pointList.replaceChildren();
-    for (const [measured, reference] of points) {
+    for (const [index, [measured, reference]] of points.entries()) {
       const item = document.createElement('li');
-      item.textContent = `${measured.toFixed(4)} V measured → ${reference.toFixed(4)} V reference`;
+      const row = document.createElement('div');
+      row.className = 'calibration-point-row';
+      const description = document.createElement('span');
+      description.textContent = `${measured.toFixed(4)} V measured → ${reference.toFixed(4)} V reference`;
+      const removeButton = document.createElement('button');
+      removeButton.type = 'button';
+      removeButton.className = 'button button-danger calibration-point-remove';
+      removeButton.textContent = 'Remove';
+      removeButton.setAttribute(
+        'aria-label',
+        `Remove calibration point ${measured.toFixed(6)} V measured, ${reference.toFixed(6)} V reference`
+      );
+      removeButton.addEventListener('click', async () => {
+        const prompt = `Delete this calibration point?\n${measured.toFixed(6)} V measured → ${reference.toFixed(6)} V reference`;
+        if (!window.confirm(prompt)) return;
+        try {
+          await client.query(`CAL:DELETE ${index + 1}`);
+          await refresh();
+          setStatus('Calibration point deleted.', true);
+        } catch (error) {
+          setStatus(error.message);
+        }
+      });
+      row.append(description, removeButton);
+      item.append(row);
       pointList.append(item);
     }
     pointCount.textContent = `${points.length}/10 calibration points`;

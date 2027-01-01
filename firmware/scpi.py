@@ -67,6 +67,15 @@ class SCPI:
                 return "OK"
             except OSError:
                 return "ERR:CAL_STORAGE"
+        if upper.startswith("CAL:DELETE "):
+            try:
+                index = int(command[len("CAL:DELETE "):].strip())
+                self._calibration.delete(index)
+                return "OK"
+            except ValueError:
+                return "ERR:INVALID_CAL_INDEX"
+            except OSError:
+                return "ERR:CAL_STORAGE"
         if self._current_settings is not None:
             if upper == "CONF:SHUNT?":
                 return "{:.9f}".format(self._current_settings.shunt_ohms)
