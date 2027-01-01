@@ -30,7 +30,10 @@ class SampleBatchBuffer:
     def push(self, voltage, current):
         sequence = self._next_sequence
         self._next_sequence = (sequence + 1) & _SEQUENCE_MASK
-        if len(self._samples) >= self._capacity:
+        if len(self) >= self._capacity:
+            if not self._samples:
+                self._overflow_generation += 1
+                return
             self._samples.pop(0)
             self._overflow_generation += 1
         self._samples.append((sequence, voltage, current))
@@ -39,7 +42,6 @@ class SampleBatchBuffer:
         if count <= 0:
             return
         self._next_sequence = (self._next_sequence + count) & _SEQUENCE_MASK
-        self._overflow_generation += count
 
     def packet(self, max_payload=20):
         if self._pending is not None:
@@ -57,7 +59,9 @@ class SampleBatchBuffer:
             if index == 0 and overflow:
                 sequence |= _FLAG_OVERFLOW
             payload.extend(struct.pack(_SAMPLE_FORMAT, sequence, voltage, current))
-        self._pending = (bytes(payload), count, self._overflow_generation if overflow else None)
+        self._pending = (
+            bytes(payload), count, self._overflow_generation if overflow else None
+        )
         return self._pending[0]
 
     def sent(self):

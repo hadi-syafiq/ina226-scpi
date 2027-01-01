@@ -40,14 +40,14 @@ class SampleBatchBufferTests(unittest.TestCase):
         self.assertEqual(flags, 0)
         self.assertEqual(decoded[0][0], 3)
 
-    def test_skipped_samples_advance_sequence_and_mark_overflow(self):
+    def test_skipped_samples_advance_sequence_without_marking_ble_overflow(self):
         samples = SampleBatchBuffer()
         samples.push(0.0, 0.0)
         samples.skip(3)
         samples.push(1.0, 10.0)
 
         decoded, flags = decode_sample_packet(samples.packet())
-        self.assertEqual(flags, 1)
+        self.assertEqual(flags, 0)
         self.assertEqual([sample[0] for sample in decoded], [0, 4])
 
     def test_rejects_malformed_packets(self):

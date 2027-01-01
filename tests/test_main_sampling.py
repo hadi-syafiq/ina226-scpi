@@ -29,6 +29,9 @@ class FakeTime:
     def sleep_ms(self, milliseconds):
         self.now += milliseconds * 1000
 
+    def sleep_us(self, microseconds):
+        self.now += microseconds
+
 
 class FakeSensor:
     def __init__(self, sample_period_us, ready_results):
@@ -36,21 +39,31 @@ class FakeSensor:
         self.ready_results = list(ready_results)
         self.ready_calls = 0
         self.sample_calls = 0
+        self.ready_duration_us = 0
+        self.sample_duration_us = 0
+        self.clock = None
 
     def is_ready(self):
         self.ready_calls += 1
+        self.clock.now += self.ready_duration_us
         if self.ready_results:
             return self.ready_results.pop(0)
         return False
 
     def sample(self):
         self.sample_calls += 1
+        self.clock.now += self.sample_duration_us
 
 
 class MainSamplingTests(unittest.TestCase):
     def run_main(self, sensor, on_tick, stop_after):
         fake_time = FakeTime()
-        namespace = {"__name__": "main"}
+        sensor.clock = fake_time
+        output = []
+        namespace = {
+            "__name__": "main",
+            "print": lambda *values: output.append(" ".join(map(str, values))),
+        }
         servers = []
 
         class FakeServer:
@@ -62,6 +75,13 @@ class MainSamplingTests(unittest.TestCase):
 
             def mark_sample_gap(self, count):
                 self.gaps.append(count)
+
+            @property
+            def max_notify_us(self):
+                return 1800
+
+            def reset_notify_max(self):
+                pass
 
             def queue_sample(self, voltage, current):
                 self.samples.append((voltage, current))
@@ -91,25 +111,28 @@ class MainSamplingTests(unittest.TestCase):
         with patch.dict(sys.modules, modules):
             with self.assertRaises(StopLoop):
                 exec(compile(source, str(FIRMWARE / "main.py"), "exec"), namespace)
-        return namespace, servers[0], fake_time
+        return namespace, servers[0], fake_time, output
 
     def test_not_ready_retries_without_advancing_deadline_or_marking_gap(self):
         sensor = FakeSensor(5000, [False, True])
         observed = {}
 
         def on_tick(server, namespace):
-            if server.tick_count == 2:
+            if server.tick_count == 10:
                 observed["deadline_after_not_ready"] = namespace["next_sample"]
                 observed["gaps_after_not_ready"] = list(server.gaps)
+                observed["samples_after_not_ready"] = list(server.samples)
 
-        namespace, server, _ = self.run_main(sensor, on_tick, stop_after=7)
+        namespace, server, _, _ = self.run_main(sensor, on_tick, stop_after=11)
 
         self.assertEqual(observed["deadline_after_not_ready"], 5000)
         self.assertEqual(observed["gaps_after_not_ready"], [])
+        self.assertEqual(observed["samples_after_not_ready"], [])
+        self.assertEqual(sensor.ready_calls, 2)
         self.assertEqual(sensor.sample_calls, 1)
         self.assertEqual(len(server.samples), 1)
         self.assertEqual(server.gaps, [])
-        self.assertEqual(namespace["next_sample"], 11000)
+        self.assertEqual(namespace["next_sample"], 10000)
 
     def test_average_change_clears_ready_latch_and_resets_deadline(self):
         sensor = FakeSensor(5000, [True])
@@ -118,13 +141,33 @@ class MainSamplingTests(unittest.TestCase):
             if server.tick_count == 1:
                 sensor.sample_period_us = 20000
 
-        namespace, server, _ = self.run_main(sensor, on_tick, stop_after=2)
+        namespace, server, _, _ = self.run_main(sensor, on_tick, stop_after=2)
 
         self.assertEqual(namespace["sample_period"], 20000)
         self.assertEqual(namespace["next_sample"], 20000)
-        self.assertEqual(sensor.ready_calls, 1)
+        self.assertEqual(sensor.ready_calls, 0)
         self.assertEqual(sensor.sample_calls, 0)
         self.assertEqual(server.samples, [])
+
+    def test_late_ready_sample_marks_only_missed_deadlines(self):
+        sensor = FakeSensor(5000, [True])
+        sensor.ready_duration_us = 300
+        sensor.sample_duration_us = 700
+
+        def on_tick(server, namespace):
+            if server.tick_count == 1:
+                namespace["time"].now += 11000
+
+        namespace, server, _, output = self.run_main(sensor, on_tick, stop_after=2)
+
+        self.assertEqual(server.gaps, [1])
+        self.assertEqual(len(server.samples), 1)
+        self.assertEqual(namespace["next_sample"], 15000)
+        self.assertTrue(any(
+            "GAP n=1 late=6500us tickmax=11000us "
+            "readymax=300us readmax=700us notifymax=1800us" in line
+            for line in output
+        ))
 
 
 if __name__ == "__main__":
