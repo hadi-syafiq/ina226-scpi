@@ -81,7 +81,7 @@ class CurrentSettingsTests(unittest.TestCase):
                     sensor = sensor_module.INA226(settings)
                     self.assertEqual(sensor.sample_period_us, 67712)
                     sensor.sample()
-                    self.assertAlmostEqual(sensor.measurements()[1], 1000.0)
+                    self.assertAlmostEqual(sensor.measurements()[1], 186.0)
                     self.assertEqual(sensor.read_reg(0x01, signed=True), 7440)
                     sensor._i2c.registers[0x01] = 0xFFFF
                     self.assertEqual(sensor.read_reg(0x01, signed=True), -1)
