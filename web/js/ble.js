@@ -31,6 +31,7 @@ export class BLEClient {
   async connect() {
     const buttons = document.querySelectorAll('.connect-button');
     let device = null;
+    let handleDisconnect = null;
     let stage = 'checking Web Bluetooth support';
     buttons.forEach(button => { button.disabled = true; });
     this._onConnectionState?.('connecting');
@@ -45,7 +46,9 @@ export class BLEClient {
         filters: [{ name: BLE_DEVICE_NAME }],
         optionalServices: [BLE_SERVICE_UUID]
       });
-      device.addEventListener('gattserverdisconnected', () => {
+      handleDisconnect = () => {
+        if (this._device !== device) return;
+        device.removeEventListener('gattserverdisconnected', handleDisconnect);
         this.connected = false;
         this._sample?.removeEventListener('characteristicvaluechanged', this._handleSampleNotification);
         this._device = null;
@@ -56,12 +59,22 @@ export class BLEClient {
         this._onConnectionChange(false);
         this._onConnectionState?.('disconnected');
         this._onStatus('Disconnected');
-      }, { once: true });
+      };
+      device.addEventListener('gattserverdisconnected', handleDisconnect);
 
       stage = 'connecting to the device';
-      const server = await device.gatt.connect();
+      let server = await device.gatt.connect();
       stage = 'discovering the UART service';
-      const service = await server.getPrimaryService(BLE_SERVICE_UUID);
+      let service;
+      try {
+        service = await server.getPrimaryService(BLE_SERVICE_UUID);
+      } catch (error) {
+        if (device.gatt.connected) throw error;
+        stage = 'reconnecting after the GATT server disconnected';
+        server = await device.gatt.connect();
+        stage = 'rediscovering the UART service';
+        service = await server.getPrimaryService(BLE_SERVICE_UUID);
+      }
       stage = 'finding the UART RX characteristic';
       this._rx = await service.getCharacteristic(BLE_RX_UUID);
       stage = 'finding the UART TX characteristic';
@@ -71,6 +84,7 @@ export class BLEClient {
       stage = 'subscribing to sample notifications';
       this._sample.addEventListener('characteristicvaluechanged', this._handleSampleNotification);
       await this._sample.startNotifications();
+      if (!device.gatt.connected) throw new Error('GATT server disconnected during setup');
       this._lastSampleSequence = null;
       this._device = device;
       this.connected = true;
@@ -85,6 +99,9 @@ export class BLEClient {
       this._sample?.removeEventListener('characteristicvaluechanged', this._handleSampleNotification);
       this._sample = null;
       this._lastSampleSequence = null;
+      if (device && handleDisconnect) {
+        device.removeEventListener('gattserverdisconnected', handleDisconnect);
+      }
       if (device?.gatt?.connected) device.gatt.disconnect();
       this._onConnectionState?.('disconnected');
       this._onStatus(`Connect failed while ${stage}: ${error.message}`);
